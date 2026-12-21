@@ -415,21 +415,7 @@ export default function App() {
 
   async function fetchDataFromSupabase() {
     try {
-          // 🔄 Extração automática do histórico weight_history do perfil (Solução Definitiva)
-    if (currentUserProfile && currentUserProfile.weight_history) {
-      try {
-        const parsedWeights = typeof currentUserProfile.weight_history === 'string' 
-          ? JSON.parse(currentUserProfile.weight_history) 
-          : currentUserProfile.weight_history;
-        
-        if (Array.isArray(parsedWeights) && typeof setWeightHistoryList === 'function') {
-          setWeightHistoryList(parsedWeights);
-        }
-      } catch (e) {
-        console.log('Erro ao parsear weight_history:', e);
-      }
-    }
-
+          
            // Busca em tempo real da tabela nova challenges_v2
        const { data: challengesData, error: challengesError } = await supabase
       .from('challenges_v2')
