@@ -11,6 +11,28 @@ export default function LigasScreen({ challenges, memberships, currentUser, hand
   const [newTitle, setNewTitle] = useState('');
   const [isCreating, setIsCreating] = useState(false);
   const [invitesReceived, setInvitesReceived] = useState([]);
+  const [myMemberships, setMyMemberships] = useState([]);
+
+  // Busca em tempo real as ligas em que o usuário já foi aprovado pelo Admin
+  React.useEffect(() => {
+    async function loadMyApprovedLeagues() {
+      if (!currentUser?.id) return;
+      try {
+        const { data, error } = await supabase
+          .from('league_memberships')
+          .select('league_id, status')
+          .eq('user_id', currentUser.id)
+          .in('status', ['TELESPECTADOR', 'ATLETA PENDENTE', 'ATLETA ATIVO']);
+
+        if (!error && data) {
+          setMyMemberships(data);
+        }
+      } catch (err) {
+        console.log('Erro ao buscar minhas ligas aprovadas:', err);
+      }
+    }
+    loadMyApprovedLeagues();
+  }, [currentUser?.id, challenges]);
   // Captura automaticamente o parâmetro ?convite=<ID> da URL na Web
   React.useEffect(() => {
     if (typeof window === 'undefined' || !challenges || challenges.length === 0) return;
@@ -320,10 +342,10 @@ export default function LigasScreen({ challenges, memberships, currentUser, hand
 
       {isParticipantSectionOpen && (
         <View style={styles.accordionContent}>
-                   {(!challenges || challenges.filter(c => (c.creator_id !== currentUser?.id && c.created_by !== currentUser?.id)).length === 0) ? (
+        {(!challenges || challenges.filter(c => c.creator_id !== currentUser?.id && c.created_by !== currentUser?.id && myMemberships.some(m => String(m.league_id) === String(c.id))).length === 0) ? (
             <Text style={styles.emptyText}>Você não está participando de outras ligas ainda.</Text>
           ) : (
-            challenges.filter(c => (c.creator_id !== currentUser?.id && c.created_by !== currentUser?.id)).map((liga) => {
+            challenges.filter(c => c.creator_id !== currentUser?.id && c.created_by !== currentUser?.id && myMemberships.some(m => String(m.league_id) === String(c.id))).map((liga) => {
               const isOpen = (liga.status_inscription || 'Aberto') === 'Aberto';
               return (
                 <View key={liga.id} style={styles.ligaRow}>
