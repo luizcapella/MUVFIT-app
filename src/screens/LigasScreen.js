@@ -112,30 +112,28 @@ export default function LigasScreen({ challenges, memberships, currentUser, hand
   }
   // 3. FUNÇÃO: REMOVER LIGA DEFINITIVAMENTE DO BANCO DE DADOS
   async function handleRemoveChallenge(challengeId) {
-    Alert.alert(
-      'Excluir Liga 🗑️',
-      'Tem certeza de que deseja deletar permanentemente esta liga da base de dados do MuvFit?',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Excluir de Vez',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              const { error } = await supabase.from('challenges').delete().eq('id', challengeId);
-              if (error) {
-                Alert.alert('Erro ao remover', error.message);
-                return;
-              }
-              Alert.alert('Removida!', 'A liga foi excluída com sucesso do banco de dados.');
-              if (fetchDataFromSupabase) await fetchDataFromSupabase();
-            } catch (err) {
-              console.log(err);
-            }
-          }
-        }
-      ]
-    );
+    const confirmDelete = typeof window !== 'undefined'
+      ? window.confirm('Tem certeza de que deseja deletar permanentemente esta liga do MuvFit?')
+      : true;
+
+    if (!confirmDelete) return;
+
+    try {
+      const { error } = await supabase
+        .from('challenges_v2')
+        .delete()
+        .eq('id', challengeId);
+
+      if (error) {
+        alert(`Erro ao remover: ${error.message}`);
+        return;
+      }
+
+      alert('Liga excluída com sucesso!');
+      if (fetchDataFromSupabase) await fetchDataFromSupabase();
+    } catch (err) {
+      console.log('Erro ao excluir liga:', err);
+    }
   }
 
   // 4. FUNÇÃO: COMPARTILHAR LINK DE CONVITE NATIVO
