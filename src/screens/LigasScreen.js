@@ -276,9 +276,9 @@ export default function LigasScreen({ challenges, memberships, currentUser, hand
                           .from('league_memberships')
                           .insert([
                             {
-                              challenge_id: convite.id,
+                              league_id: convite.id,
                               user_id: currentUser?.id,
-                              status: 'pending'
+                              status: 'Aguardando Aprovação do Admin'
                             }
                           ]);
 
