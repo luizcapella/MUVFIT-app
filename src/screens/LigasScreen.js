@@ -213,6 +213,50 @@ export default function LigasScreen({ challenges, memberships, currentUser, hand
           )}
         </View>
       )}
+
+{/* ABA: CONVITES RECEBIDOS */}
+      <TouchableOpacity style={styles.accordionHeader} onPress={() => setIsInvitesSectionOpen(!isInvitesSectionOpen)}>
+        <Text style={styles.accordionTitle}>📩 Convites Recebidos ({invitesReceived.length})</Text>
+        <Text style={styles.accordionArrow}>{isInvitesSectionOpen ? '▲' : '▼'}</Text>
+      </TouchableOpacity>
+
+      {isInvitesSectionOpen && (
+        <View style={styles.accordionContent}>
+          {invitesReceived.length === 0 ? (
+            <Text style={styles.emptyText}>Nenhum convite pendente no momento.</Text>
+          ) : (
+            invitesReceived.map((convite) => (
+              <View key={convite.id} style={styles.ligaRow}>
+                <View style={styles.ligaMeta}>
+                  <Text style={styles.ligaTitleLink}>{convite.title}</Text>
+                  <Text style={styles.ligaDate}>Convite para participar desta liga</Text>
+                </View>
+
+                <View style={styles.actionRow}>
+                  <TouchableOpacity
+                    style={[styles.statusBtn, styles.btnOpen]}
+                    onPress={() => {
+                      // Próxima etapa: enviar solicitação para o Admin aprovar
+                      alert(`Você aceitou o convite da liga: ${convite.title}`);
+                    }}
+                  >
+                    <Text style={styles.statusBtnText}>ACEITAR</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.statusBtn, styles.btnClose]}
+                    onPress={() => {
+                      setInvitesReceived(invitesReceived.filter(item => item.id !== convite.id));
+                    }}
+                  >
+                    <Text style={styles.statusBtnText}>RECUSAR</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))
+          )}
+        </View>
+      )}
       {/* ABA: LIGAS EM QUE PARTICIPO */}
       <TouchableOpacity style={styles.accordionHeader} onPress={() => setIsParticipantSectionOpen(!isParticipantSectionOpen)}>
         <Text style={styles.accordionTitle}>⚡ Ligas em que Participo</Text>
