@@ -136,13 +136,26 @@ export default function LigasScreen({ challenges, memberships, currentUser, hand
     }
   }
 
-  // 4. FUNÇÃO: COMPARTILHAR LINK DE CONVITE NATIVO
+  // 4. FUNÇÃO: COMPARTILHAR LINK DE CONVITE NATIVO / WEB
   async function handleInviteShare(challengeTitle, challengeId) {
+    const inviteUrl = `https://muvfit-app.vercel.app/?convite=${challengeId}`;
+    const shareMessage = `Venha participar da minha liga "${challengeTitle}" no MuvFit! Acesse pelo link: ${inviteUrl}`;
+
     try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard && !navigator.share) {
+        await navigator.clipboard.writeText(inviteUrl);
+        alert(`Link de convite copiado!\n\n${inviteUrl}`);
+        return;
+      }
+
       await Share.share({
-        message: `Venha participar da minha liga "${challengeTitle}" no MuvFit! Acesse o app pelo link oficial: https://vercel.app{challengeId}`,
+        message: shareMessage,
+        url: inviteUrl,
       });
     } catch (error) {
+      if (typeof window !== 'undefined') {
+        window.prompt('Copie o link de convite abaixo:', inviteUrl);
+      }
       console.log(error.message);
     }
   }
