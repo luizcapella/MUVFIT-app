@@ -270,9 +270,29 @@ export default function LigasScreen({ challenges, memberships, currentUser, hand
                 <View style={styles.actionRow}>
                   <TouchableOpacity
                     style={[styles.statusBtn, styles.btnOpen]}
-                    onPress={() => {
-                      // Próxima etapa: enviar solicitação para o Admin aprovar
-                      alert(`Você aceitou o convite da liga: ${convite.title}`);
+                    onPress={async () => {
+                      try {
+                        const { error } = await supabase
+                          .from('league_memberships')
+                          .insert([
+                            {
+                              challenge_id: convite.id,
+                              user_id: currentUser?.id,
+                              status: 'pending'
+                            }
+                          ]);
+
+                        if (error) {
+                          alert(`Erro ao enviar solicitação: ${error.message}`);
+                          return;
+                        }
+
+                        setInvitesReceived(invitesReceived.filter(item => item.id !== convite.id));
+                        alert(`Solicitação enviada para o administrador da liga: ${convite.title}!`);
+                        if (fetchDataFromSupabase) await fetchDataFromSupabase();
+                      } catch (err) {
+                        console.log('Erro ao aceitar convite:', err);
+                      }
                     }}
                   >
                     <Text style={styles.statusBtnText}>ACEITAR</Text>
