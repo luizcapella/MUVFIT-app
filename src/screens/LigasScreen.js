@@ -162,6 +162,7 @@ export default function LigasScreen({ challenges, memberships, currentUser, hand
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
+
     
       {/* BOX: CRIAR NOVO DESAFIO */}
       <View style={styles.createCard}>
