@@ -11,6 +11,27 @@ export default function LigasScreen({ challenges, memberships, currentUser, hand
   const [newTitle, setNewTitle] = useState('');
   const [isCreating, setIsCreating] = useState(false);
   const [invitesReceived, setInvitesReceived] = useState([]);
+  // Captura automaticamente o parâmetro ?convite=<ID> da URL na Web
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || !challenges || challenges.length === 0) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const inviteLeagueId = params.get('convite');
+    if (!inviteLeagueId) return;
+
+    const foundLeague = challenges.find(c => String(c.id) === String(inviteLeagueId));
+    if (!foundLeague) return;
+
+    // Evita mostrar convite para uma liga que o próprio usuário criou
+    const isCreator = foundLeague.creator_id === currentUser?.id || foundLeague.created_by === currentUser?.id;
+    if (isCreator) return;
+
+    setInvitesReceived(prev => {
+      if (prev.some(item => String(item.id) === String(foundLeague.id))) return prev;
+      return [...prev, foundLeague];
+    });
+    setIsInvitesSectionOpen(true);
+  }, [challenges, currentUser?.id]);
     // --- ESTADOS DA JANELA DE PESQUISA FLUTUANTE ---
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
