@@ -288,7 +288,7 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
     if (currentUser?.is_admin || currentUser?.isAdmin) {
       loadManagementData();
     }
-  }, [challenges, currentUser]);
+  }, [challenges, currentUser, selectedLeagueFilter]);
 
     async function loadManagementData() {
     // ITEM 4: Captura dinamicamente o ID da liga ativa no dropdown do topo
