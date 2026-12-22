@@ -1039,8 +1039,8 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
             
             {/* 🔝 CABEÇALHO DO MODAL */}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: '#E2E8F0', marginBottom: 16 }}>
-              <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E3A8A' }}>
-                ⚙️ REGRAS DA LIGA / BASE DA LIGA
+              <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E3A8A', flex: 1, paddingRight: 8 }}>
+                ⚙️ REGRAS DA LIGA / BASE DA LIGA - <Text style={{ color: '#F97316' }}>{currentAdminLeagueLabel}</Text>
               </Text>
               <TouchableOpacity 
                 onPress={() => setIsRulesModalOpen(false)}
