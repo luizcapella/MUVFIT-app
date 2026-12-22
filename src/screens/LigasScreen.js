@@ -191,31 +191,26 @@ export default function LigasScreen({ challenges, memberships, currentUser, hand
 
     const trimmedTitle = newTitle.trim();
 
-    try {
-      const { error } = await supabase
-        .from('challenges_v2')
-        .update({ title: trimmedTitle })
-        .eq('id', challengeId);
+    const { error } = await supabase
+      .from('challenges_v2')
+      .update({ title: trimmedTitle })
+      .eq('id', challengeId);
 
-      if (error) {
-        alert(`Erro ao atualizar o nome da liga: ${error.message}`);
-        return;
-      }
+    if (error) {
+      alert(`Erro ao atualizar o nome da liga: ${error.message}`);
+      return;
+    }
 
-      if (setChallenges) {
-        setChallenges(prev =>
-          prev.map(c => String(c.id) === String(challengeId) ? { ...c, title: trimmedTitle } : c)
-        );
-      }
+    // Atualiza a lista na tela imediatamente (sem precisar recarregar a página)
+    if (typeof setChallenges === 'function') {
+      setChallenges(prev =>
+        prev.map(c => String(c.id) === String(challengeId) ? { ...c, title: trimmedTitle, name: trimmedTitle } : c)
+      );
+    }
 
-      if (fetchDataFromSupabase) {
-        await fetchDataFromSupabase();
-      }
-
-      alert('Nome da liga atualizado com sucesso!');
-    } catch (err) {
-      console.log('Erro ao editar nome da liga:', err);
-      alert('Ocorreu um erro ao tentar editar o nome da liga.');
+    // Sincroniza com o banco em segundo plano
+    if (typeof fetchDataFromSupabase === 'function') {
+      await fetchDataFromSupabase();
     }
   }
   
