@@ -16,7 +16,9 @@ export default function RankingScreen({
   const [userMembership, setUserMembership] = React.useState(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [leagueStatus, setLeagueStatus] = React.useState('Aberto');
-
+  const [leagueMembers, setLeagueMembers] = React.useState([]);
+  const [hallOfFame, setHallOfFame] = React.useState([]); // Pronto para receber histórico de campeões
+  const [selectedTiebreakerAthlete, setSelectedTiebreakerAthlete] = React.useState(null);
   const currentLeagueId = activeChallengeId || challenges?.[0]?.id || null;
 
   React.useEffect(() => {
@@ -35,6 +37,18 @@ export default function RankingScreen({
         .eq('user_id', currentUser.id)
         .eq('league_id', currentLeagueId)
         .maybeSingle();
+      // Busca todos os perfis para exibir foto e nome
+      const { data: allProfiles } = await supabase
+        .from('profiles')
+        .select('id, nickname, full_name, avatar_url');
+      if (allProfiles) setProfiles(allProfiles);
+
+      // Busca todos os membros vinculados a esta liga
+      const { data: allMembers } = await supabase
+        .from('league_memberships')
+        .select('*')
+        .eq('league_id', currentLeagueId);
+      if (allMembers) setLeagueMembers(allMembers);
 
       setUserMembership(memData || null);
 
@@ -220,61 +234,173 @@ export default function RankingScreen({
         </View>
       )}
 
-      {sortedRanking.length === 0 ? (
-        <Text style={styles.emptyText}>Nenhum participante pontuou neste desafio ainda.</Text>
-      ) : (
-        <View style={styles.rankingList}>
-          {sortedRanking.map((member, index) => {
-            const isPodium = index < 3;
-            const isMe = member.user_id === currentUser?.id;
-            const realProf = profiles?.find(p => p.id === member.user_id);
+      {/* 1. 👑 HALL DA FAMA */}
+      <View style={styles.sectionCard}>
+        <Text style={styles.sectionTitle}>👑 Hall da Fama</Text>
+        <Text style={styles.sectionSubtitle}>Maiores vencedores da história desta liga</Text>
+
+        {hallOfFame.length === 0 ? (
+          <View style={styles.podiumRow}>
+            {[
+              { medal: '🥇', label: 'Ouro', color: '#FEF08A' },
+              { medal: '🥈', label: 'Prata', color: '#E2E8F0' },
+              { medal: '🥉', label: 'Bronze', color: '#FED7AA' }
+            ].map((item) => (
+              <View key={item.label} style={[styles.hallCard, { backgroundColor: item.color }]}>
+                <Text style={styles.hallMedal}>{item.medal}</Text>
+                <Text style={styles.hallName}>A definir</Text>
+                <Text style={styles.hallWins}>0 vitórias</Text>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <View style={styles.podiumRow}>
+            {hallOfFame.slice(0, 3).map((winner, idx) => (
+              <TouchableOpacity
+                key={winner.user_id}
+                style={[
+                  styles.hallCard,
+                  { backgroundColor: idx === 0 ? '#FEF08A' : idx === 1 ? '#E2E8F0' : '#FED7AA' }
+                ]}
+                onPress={() => onNavigateToProfile && onNavigateToProfile(winner.user_id)}
+              >
+                <Text style={styles.hallMedal}>{idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉'}</Text>
+                <Image source={{ uri: winner.avatar }} style={styles.hallAvatar} />
+                <Text style={styles.hallName} numberOfLines={1}>{winner.name}</Text>
+                <Text style={styles.hallWins}>{winner.wins}x campeão</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+      </View>
+
+      {/* 2. 🏆 CLASSIFICAÇÃO (ATLETAS ATIVOS) */}
+      <View style={styles.sectionCard}>
+        <Text style={styles.sectionTitle}>🏆 Classificação ({activeAthletes.length})</Text>
+
+        {activeAthletes.length === 0 ? (
+          <Text style={styles.emptyText}>Nenhum atleta ativo inscrito nesta liga ainda.</Text>
+        ) : (
+          activeAthletes.map((athlete, index) => {
+            const isTop3 = index < 3;
+            const positionLabel = `${index + 1}º`;
+            const isMe = String(athlete.user_id) === String(currentUser?.id);
 
             return (
               <View
-                key={member.id || index}
+                key={athlete.id || athlete.user_id}
                 style={[
                   styles.rankCard,
-                  isMe && styles.rankCardMe,
-                  index === 0 && styles.rankFirst
+                  isTop3 && styles.rankTop3Card,
+                  index === 0 && styles.rankFirst,
+                  isMe && styles.rankCardMe
                 ]}
               >
-                {/* 1. POSIÇÃO NO RANKING */}
+                {/* Posição Ordinal */}
                 <View style={styles.positionBox}>
-                  <Text style={[styles.positionText, isPodium && styles.podiumText]}>
-                    {isPodium ? podiumEmojis[index] : `${index + 1}º`}
+                  <Text style={[styles.positionText, isTop3 && styles.positionTextTop3]}>
+                    {positionLabel}
                   </Text>
                 </View>
 
-                {/* 2. FOTO DO PERFIL */}
-                <Image
-                  source={{ uri: realProf?.avatar_url || 'https://placeholder.com' }}
-                  style={styles.userAvatar}
-                />
-
-                {/* 3. APELIDO CLICÁVEL + MEDALHAS */}
-                <View style={styles.infoBox}>
-                  <TouchableOpacity
-                    onPress={() => onNavigateToProfile && onNavigateToProfile(member.user_id)}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={[styles.userName, isMe && styles.userNameMe]}>
-                      {realProf?.nickname || 'Atleta MuvFit'} {isMe && '(Você)'}
+                {/* Foto (depois da posição e antes do nome) + Nome clicável */}
+                <TouchableOpacity
+                  style={styles.clickableAthlete}
+                  onPress={() => onNavigateToProfile && onNavigateToProfile(athlete.user_id)}
+                >
+                  <Image
+                    source={{ uri: athlete.avatar }}
+                    style={[styles.userAvatar, isTop3 && styles.userAvatarTop3]}
+                  />
+                  <View style={styles.infoBox}>
+                    <Text
+                      style={[
+                        styles.userName,
+                        isTop3 && styles.userNameTop3,
+                        isMe && styles.userNameMe
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {athlete.name}
                     </Text>
-                  </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.tiebreakerBtn}
+                      onPress={() => setSelectedTiebreakerAthlete({ ...athlete, position: positionLabel })}
+                    >
+                      <Text style={styles.tiebreakerBtnText}>⚖️ Desempate</Text>
+                    </TouchableOpacity>
+                  </View>
+                </TouchableOpacity>
 
-                  <Text style={styles.userMedals}>
-                    🥇 {member.gold_medals || 0}   🥈 {member.silver_medals || 0}   🥉 {member.bronze_medals || 0}
-                  </Text>
-                </View>
-
-                {/* 4. PONTOS ACUMULADOS NA LIGA */}
+                {/* Pontuação Geral */}
                 <View style={styles.pointsBox}>
-                  <Text style={styles.pointsValue}>{member.ranking_points || 0}</Text>
-                  <Text style={styles.pointsLabel}>pts</Text>
+                  <Text style={[styles.pointsValue, isTop3 && styles.pointsValueTop3]}>
+                    {athlete.points}
+                  </Text>
+                  <Text style={styles.pointsLabel}>PTS</Text>
                 </View>
               </View>
             );
-          })}
+          })
+        )}
+      </View>
+
+      {/* 3. 🔭 TELESPECTADORES */}
+      <View style={styles.sectionCard}>
+        <Text style={styles.sectionTitle}>🔭 Telespectadores ({spectators.length})</Text>
+
+        {spectators.length === 0 ? (
+          <Text style={styles.emptyText}>Nenhum telespectador nesta liga no momento.</Text>
+        ) : (
+          spectators.map((spec) => (
+            <TouchableOpacity
+              key={spec.id || spec.user_id}
+              style={styles.spectatorRow}
+              onPress={() => onNavigateToProfile && onNavigateToProfile(spec.user_id)}
+            >
+              <Image source={{ uri: spec.avatar }} style={styles.spectatorAvatar} />
+              <Text style={styles.spectatorName} numberOfLines={1}>{spec.name}</Text>
+              <Text style={styles.spectatorTag}>{spec.status}</Text>
+            </TouchableOpacity>
+          ))
+        )}
+      </View>
+
+      {/* MODAL DE DETALHAMENTO DE CRITÉRIOS DE DESEMPATE */}
+      {selectedTiebreakerAthlete && (
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalBox}>
+            <Text style={styles.modalTitle}>
+              ⚖️ Critérios de Desempate
+            </Text>
+            <Text style={styles.modalSubtitle}>
+              {selectedTiebreakerAthlete.position} lugar — {selectedTiebreakerAthlete.name}
+            </Text>
+
+            <View style={styles.tieRow}>
+              <Text style={styles.tieLabel}>📊 Banco de Pontos:</Text>
+              <Text style={styles.tieValue}>{selectedTiebreakerAthlete.tiebreakers.bancoPontos} pts</Text>
+            </View>
+            <View style={styles.tieRow}>
+              <Text style={styles.tieLabel}>👣 Passos Diários:</Text>
+              <Text style={styles.tieValue}>{selectedTiebreakerAthlete.tiebreakers.passos}</Text>
+            </View>
+            <View style={styles.tieRow}>
+              <Text style={styles.tieLabel}>🏃 KM Total:</Text>
+              <Text style={styles.tieValue}>{selectedTiebreakerAthlete.tiebreakers.km} km</Text>
+            </View>
+            <View style={styles.tieRow}>
+              <Text style={styles.tieLabel}>⏱️ Tempo em Atividade:</Text>
+              <Text style={styles.tieValue}>{selectedTiebreakerAthlete.tiebreakers.tempo} min</Text>
+            </View>
+
+            <TouchableOpacity
+              style={styles.modalCloseBtn}
+              onPress={() => setSelectedTiebreakerAthlete(null)}
+            >
+              <Text style={styles.modalCloseText}>Fechar</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       )}
     </ScrollView>
@@ -331,5 +457,68 @@ const styles = StyleSheet.create({
     padding: 10,
     borderRadius: 8,
     marginBottom: 16
-  }
+  },
+  sectionCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0'
+  },
+  sectionTitle: { fontSize: 16, fontWeight: 'bold', color: '#1E3A8A', marginBottom: 4 },
+  sectionSubtitle: { fontSize: 11, color: '#64748B', marginBottom: 12 },
+  podiumRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
+  hallCard: { flex: 1, borderRadius: 10, padding: 10, alignItems: 'center' },
+  hallMedal: { fontSize: 22, marginBottom: 4 },
+  hallAvatar: { width: 34, height: 34, borderRadius: 17, marginBottom: 4, backgroundColor: '#CBD5E1' },
+  hallName: { fontSize: 12, fontWeight: 'bold', color: '#1E293B', textAlign: 'center' },
+  hallWins: { fontSize: 11, color: '#475569', marginTop: 2 },
+  rankTop3Card: { paddingVertical: 14, borderWidth: 1.5, borderColor: '#CBD5E1' },
+  positionTextTop3: { fontSize: 18, fontWeight: '900', color: '#1E3A8A' },
+  clickableAthlete: { flex: 1, flexDirection: 'row', alignItems: 'center' },
+  userAvatarTop3: { width: 56, height: 56, borderRadius: 28 },
+  userNameTop3: { fontSize: 16, fontWeight: '900' },
+  pointsValueTop3: { fontSize: 20 },
+  tiebreakerBtn: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#EFF6FF',
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    marginTop: 4
+  },
+  tiebreakerBtnText: { fontSize: 10, fontWeight: 'bold', color: '#1E3A8A' },
+  spectatorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9'
+  },
+  spectatorAvatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#CBD5E1', marginRight: 10 },
+  spectatorName: { flex: 1, fontSize: 13, fontWeight: '600', color: '#1E293B', textDecorationLine: 'underline' },
+  spectatorTag: { fontSize: 10, fontWeight: 'bold', color: '#475569', backgroundColor: '#E2E8F0', paddingHorizontal: 6, paddingVertical: 3, borderRadius: 4 },
+  modalOverlay: {
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+    zIndex: 999999
+  },
+  modalBox: { width: '100%', maxWidth: 380, backgroundColor: '#FFFFFF', borderRadius: 12, padding: 18 },
+  modalTitle: { fontSize: 16, fontWeight: 'bold', color: '#1E3A8A', marginBottom: 4 },
+  modalSubtitle: { fontSize: 12, color: '#64748B', marginBottom: 14 },
+  tieRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
+  tieLabel: { fontSize: 13, color: '#334155', fontWeight: '600' },
+  tieValue: { fontSize: 13, color: '#1E3A8A', fontWeight: 'bold' },
+  modalCloseBtn: { marginTop: 16, backgroundColor: '#1E3A8A', paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
+  modalCloseText: { color: '#FFFFFF', fontSize: 13, fontWeight: 'bold' }
 });
