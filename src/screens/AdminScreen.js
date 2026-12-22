@@ -36,6 +36,12 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
 
   const currentAdminLeague = challenges?.find(c => c.id === adminLeagueId) || null;
   const currentAdminLeagueLabel = currentAdminLeague?.title || currentAdminLeague?.name || 'Selecione uma liga';
+  useEffect(() => {
+    if (currentAdminLeague) {
+      setManualLigaSelecionada(currentAdminLeague);
+      setManualAtletaSelecionado(null);
+    }
+  }, [adminLeagueId]);
     // ⚙️ Estado para controlar a abertura da janela de regras da liga
   const [isRulesModalOpen, setIsRulesModalOpen] = useState(false);
     // 📂 Estados de controle para o retângulo expansível de regras
@@ -803,7 +809,17 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
                     states={getAdminManualPointsStates()}
                     enabledActivities={enabledActivities}
                     ligasDisponiveis={challenges || []}
-                    atletasAtivos={leagueMembers || []}
+                    selectedLeague={currentAdminLeague}
+                    atletasAtivos={(leagueMembers || [])
+                      .filter(m => m.status === 'ATLETA ATIVO')
+                      .map(m => {
+                        const prof = (profiles || []).find(p => String(p.id) === String(m.user_id));
+                        return {
+                          ...m,
+                          name: prof?.nickname || prof?.full_name || 'Atleta MuvFit',
+                          avatar: prof?.avatar_url || 'https://via.placeholder.com/100'
+                        };
+                      })}
                   />
                 </View>
               )}
