@@ -179,6 +179,46 @@ export default function LigasScreen({ challenges, memberships, currentUser, hand
     }
   }
 
+  // 3.5 FUNÇÃO: EDITAR NOME DA LIGA (Restrito ao Criador/Admin)
+  async function handleEditLeagueName(challengeId, currentTitle) {
+    const newTitle = typeof window !== 'undefined'
+      ? window.prompt('Digite o novo nome para a liga:', currentTitle)
+      : null;
+
+    if (!newTitle || !newTitle.trim() || newTitle.trim() === currentTitle) {
+      return;
+    }
+
+    const trimmedTitle = newTitle.trim();
+
+    try {
+      const { error } = await supabase
+        .from('challenges_v2')
+        .update({ title: trimmedTitle })
+        .eq('id', challengeId);
+
+      if (error) {
+        alert(`Erro ao atualizar o nome da liga: ${error.message}`);
+        return;
+      }
+
+      if (setChallenges) {
+        setChallenges(prev =>
+          prev.map(c => String(c.id) === String(challengeId) ? { ...c, title: trimmedTitle } : c)
+        );
+      }
+
+      if (fetchDataFromSupabase) {
+        await fetchDataFromSupabase();
+      }
+
+      alert('Nome da liga atualizado com sucesso!');
+    } catch (err) {
+      console.log('Erro ao editar nome da liga:', err);
+      alert('Ocorreu um erro ao tentar editar o nome da liga.');
+    }
+  }
+  
   // 4. FUNÇÃO: COMPARTILHAR LINK DE CONVITE NATIVO / WEB
   async function handleInviteShare(challengeTitle, challengeId) {
     const inviteUrl = `https://muvfit-app.vercel.app/?convite=${challengeId}`;
@@ -260,6 +300,10 @@ export default function LigasScreen({ challenges, memberships, currentUser, hand
                       <Text style={styles.iconText}>🔗</Text>
                     </TouchableOpacity>
 
+        <TouchableOpacity style={styles.iconBtn} onPress={() => handleEditLeagueName(liga.id, liga.title)}>
+  <Text style={styles.iconText}>✏️</Text>
+</TouchableOpacity>
+        
                     <TouchableOpacity style={styles.iconBtn} onPress={() => handleRemoveChallenge(liga.id)}>
                       <Text style={styles.iconText}>🗑️</Text>
                     </TouchableOpacity>
