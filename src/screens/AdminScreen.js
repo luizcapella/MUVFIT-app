@@ -328,6 +328,30 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
     }
   }
 
+// Função para o Admin rebaixar um Atleta Ativo para Telespectador (mantendo-o na liga)
+  async function handleDemoteToSpectator(memberUserId, membershipId) {
+    if (memberUserId === currentUser?.id) {
+      alert("Você não pode alterar seu próprio status por aqui.");
+      return;
+    }
+    const confirmDemote = window.confirm("Deseja remover este atleta do desafio e torná-lo apenas Telespectador?");
+    if (!confirmDemote) return;
+
+    try {
+      const { error } = await supabase
+        .from('league_memberships')
+        .update({ status: 'TELESPECTADOR' })
+        .eq('id', membershipId);
+      if (error) throw error;
+
+      alert("Membro agora é TELESPECTADOR na liga.");
+      await loadManagementData();
+      if (fetchDataFromSupabase) await fetchDataFromSupabase();
+    } catch (err) {
+      alert("Erro ao alterar status do membro: " + err.message);
+    }
+  }
+  
   // ITEM 3: Função para remover permanentemente um membro da liga com trava de segurança anti auto-remoção
   async function handleRemoveMember(memberUserId, membershipId) {
     if (memberUserId === currentUser?.id) {
@@ -610,7 +634,7 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
                       style={[styles.actionBtn, styles.btnAccept]} 
                       onPress={() => handleChallengeDecision(req.id, req.user_id, req.league_id, true)}
                     >
-                      <Text style={styles.btnText}>ACEITAR</Text>
+                      <Text style={styles.btnText}>APROVAR</Text>
                     </TouchableOpacity>
                     <TouchableOpacity 
                       style={[styles.actionBtn, styles.btnReject]} 
@@ -643,13 +667,21 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
                 
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Text style={styles.memberStatusTag}>{member.status}</Text>
-                  
-                  {/* ITEM 3: Botão Remover Seguro com Trava Anti Auto-Remoção */}
-                  <TouchableOpacity 
-                    style={[styles.actionBtn, { backgroundColor: '#EF4444', marginLeft: 8, paddingHorizontal: 10, paddingVertical: 6 }]} 
+
+                  {member.status === 'ATLETA ATIVO' && (
+                    <TouchableOpacity
+                      style={[styles.actionBtn, { backgroundColor: '#1E3A8A', marginLeft: 8, paddingHorizontal: 10, paddingVertical: 6 }]}
+                      onPress={() => handleDemoteToSpectator(member.user_id, member.id)}
+                    >
+                      <Text style={styles.btnText}>🔭</Text>
+                    </TouchableOpacity>
+                  )}
+
+                  <TouchableOpacity
+                    style={[styles.actionBtn, { backgroundColor: '#EF4444', marginLeft: 6, paddingHorizontal: 10, paddingVertical: 6 }]}
                     onPress={() => handleRemoveMember(member.user_id, member.id)}
                   >
-                    <Text style={[styles.btnText, { fontSize: 11 }]}>REMOVER</Text>
+                    <Text style={styles.btnText}>🗑️</Text>
                   </TouchableOpacity>
                 </View>
               </View>
