@@ -828,19 +828,23 @@ export default function App() {
           setCommentInputs={setCommentInputs}
           handleLikePost={handleLikePost}
           handleAddComment={handleAddComment}
+          challenges={challenges}
+          activeChallengeId={activeChallengeId}
+          setActiveChallengeId={setActiveChallengeId}
         />
       )}
-           {currentScreen === 'ranking' && (
-          <RankingScreen
-            memberships={memberships}
-            currentUser={currentUser}
-            activeChallengeId={activeChallengeId}
-            challenges={challenges}
-            onNavigateToProfile={(targetUserId) => {
-              setSelectedProfileId(targetUserId);
-              setCurrentScreen("atleta");
-            }}
-          />
+      {currentScreen === 'ranking' && (
+        <RankingScreen
+          memberships={memberships}
+          currentUser={currentUser}
+          activeChallengeId={activeChallengeId}
+          setActiveChallengeId={setActiveChallengeId}
+          challenges={challenges}
+          onNavigateToProfile={(targetUserId) => {
+            setSelectedProfileId(targetUserId);
+            setCurrentScreen("atleta");
+          }}
+        />
       )}
           {currentScreen === 'atleta' && (
             <DashboardScreen
