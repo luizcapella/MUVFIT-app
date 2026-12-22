@@ -1423,8 +1423,6 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
             {/* 💾 BOTÃO MESTRE UNIFICADO: SALVAR TODAS AS REGRAS DA LIGA (FIXO NA BASE) */}
             <TouchableOpacity
               onPress={handleSaveLeagueRules}
-                alert("Sucesso! Todas as configurações foram salvas em stand-by e enviadas ao banco de dados.");
-              }}
               style={{
                 backgroundColor: '#1E3A8A',
                 paddingVertical: 14,
