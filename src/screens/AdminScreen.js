@@ -677,12 +677,14 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
                     </TouchableOpacity>
                   )}
 
-                  <TouchableOpacity
-                    style={[styles.actionBtn, { backgroundColor: '#EF4444', marginLeft: 6, paddingHorizontal: 10, paddingVertical: 6 }]}
-                    onPress={() => handleRemoveMember(member.user_id, member.id)}
-                  >
-                    <Text style={styles.btnText}>🗑️</Text>
-                  </TouchableOpacity>
+                  {member.user_id !== currentUser?.id && (
+                    <TouchableOpacity
+                      style={[styles.actionBtn, { backgroundColor: '#EF4444', marginLeft: 6, paddingHorizontal: 10, paddingVertical: 6 }]}
+                      onPress={() => handleRemoveMember(member.user_id, member.id)}
+                    >
+                      <Text style={styles.btnText}>🗑️</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               </View>
               );
