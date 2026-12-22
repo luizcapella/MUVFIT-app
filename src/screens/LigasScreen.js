@@ -101,7 +101,7 @@ export default function LigasScreen({ challenges, memberships, currentUser, hand
   };
 
 
-  // 1. FUNÇÃO: CRIAR DESAFIO / LIGA REAL CONECTADA
+  // 1. FUNÇÃO: CRIAR DESAFIO / LIGA REAL CONECTADA (já inclui o criador como TELESPECTADOR)
   async function handleCreateChallenge() {
     if (!newTitle.trim()) {
       Alert.alert('Atenção', 'Por favor, digite o nome da liga.');
@@ -109,9 +109,11 @@ export default function LigasScreen({ challenges, memberships, currentUser, hand
     }
     setIsCreating(true);
     try {
-      // Aciona o gatilho RPC puro criado no banco de dados, ignorando travas de outras tabelas
+      const leagueName = newTitle.trim();
+
+      // Aciona o gatilho RPC puro criado no banco de dados
       const { error } = await supabase.rpc('criar_desafio_direto', {
-        nome_liga: newTitle.trim(),
+        nome_liga: leagueName,
         criador_id: currentUser?.id
       });
 
@@ -120,7 +122,31 @@ export default function LigasScreen({ challenges, memberships, currentUser, hand
         return;
       }
 
-      Alert.alert('Sucesso! 🏆', `A liga "${newTitle}" foi criada com sucesso!`);
+      // Busca o ID da liga recém-criada para vincular o criador como TELESPECTADOR
+      const { data: createdLeague } = await supabase
+        .from('challenges_v2')
+        .select('id')
+        .eq('title', leagueName)
+        .eq('creator_id', currentUser?.id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (createdLeague?.id && currentUser?.id) {
+        const { error: memError } = await supabase
+          .from('league_memberships')
+          .insert([{
+            user_id: currentUser.id,
+            league_id: createdLeague.id,
+            status: 'TELESPECTADOR'
+          }]);
+
+        if (memError) {
+          console.log('Aviso ao vincular criador como telespectador:', memError.message);
+        }
+      }
+
+      Alert.alert('Sucesso! 🏆', `A liga "${leagueName}" foi criada com sucesso!`);
       setNewTitle('');
       if (fetchDataFromSupabase) {
         await fetchDataFromSupabase();
@@ -131,7 +157,6 @@ export default function LigasScreen({ challenges, memberships, currentUser, hand
       setIsCreating(false);
     }
   }
-
 
   // 2. FUNÇÃO: ALTERAR STATUS DE INSCRIÇÃO (ABERTO / FECHADO) REAL CONECTADA
   async function handleToggleInscription(challengeId, currentStatus) {
