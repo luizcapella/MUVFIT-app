@@ -58,14 +58,17 @@ export default function RankingScreen({
     if (isSubmitting || !currentUser?.id || !currentLeagueId) return;
     setIsSubmitting(true);
     try {
-      // 1. Cria a solicitação pendente para o Admin aprovar
+      // 1. Cria ou reativa a solicitação pendente para o Admin aprovar
       const { error: chalError } = await supabase
         .from('challenge_applications')
-        .insert([{
-          user_id: currentUser.id,
-          league_id: currentLeagueId,
-          status: 'Pendente'
-        }]);
+        .upsert(
+          [{
+            user_id: currentUser.id,
+            league_id: currentLeagueId,
+            status: 'Pendente'
+          }],
+          { onConflict: 'league_id,user_id' }
+        );
 
       if (chalError) throw chalError;
 
