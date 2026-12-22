@@ -86,6 +86,18 @@ export default function DashboardScreen({
   const [isLeaguePickerOpen, setIsLeaguePickerOpen] = useState(false);
   // Se não houver ID selecionado ou se o ID for igual ao meu, eu sou o dono do perfil
   const isOwner = !selectedProfileId || selectedProfileId === currentUser?.id;
+
+  // Estados dos campos do Perfil do Atleta
+  const [profileName, setProfileName] = useState(currentUser?.name || '');
+  const [profileNickname, setProfileNickname] = useState(currentUser?.nickname || '');
+  const [profileBirthDate, setProfileBirthDate] = useState(currentUser?.birth_date || '');
+  const [profileGender, setProfileGender] = useState(currentUser?.gender || 'Masculino');
+  const [profileAvatar, setProfileAvatar] = useState(currentUser?.avatar || '');
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  // Estado da Liga Selecionada no filtro individualizado
+  const [selectedLeagueFilter, setSelectedLeagueFilter] = useState('all');
+  
 // Status real do atleta na liga (TELESPECTADOR, ATLETA PENDENTE, ATLETA ATIVO)
   const [athleteStatus, setAthleteStatus] = useState('TELESPECTADOR');
 
@@ -131,17 +143,6 @@ export default function DashboardScreen({
   };
 
   const statusDisplay = getStatusDisplay();
-
-  // Estados dos campos do Perfil do Atleta
-  const [profileName, setProfileName] = useState(currentUser?.name || '');
-  const [profileNickname, setProfileNickname] = useState(currentUser?.nickname || '');
-  const [profileBirthDate, setProfileBirthDate] = useState(currentUser?.birth_date || '');
-  const [profileGender, setProfileGender] = useState(currentUser?.gender || 'Masculino');
-  const [profileAvatar, setProfileAvatar] = useState(currentUser?.avatar || '');
-  const [savingProfile, setSavingProfile] = useState(false);
-
-  // Estado da Liga Selecionada no filtro individualizado
-  const [selectedLeagueFilter, setSelectedLeagueFilter] = useState('all');
 
   // Atualiza os campos do formulário sempre que o usuário logado mudar
   useEffect(() => {
