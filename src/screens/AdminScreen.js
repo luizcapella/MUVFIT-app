@@ -42,6 +42,183 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
       setManualAtletaSelecionado(null);
     }
   }, [adminLeagueId]);
+
+  // 💾 SALVA TODAS AS REGRAS DA LIGA SELECIONADA NO SUPABASE
+  async function handleSaveLeagueRules() {
+    if (!adminLeagueId) {
+      alert('Selecione uma liga primeiro!');
+      return;
+    }
+
+    const rulesPayload = {
+      base: {
+        leagueDuration,
+        dailyPointsEnabled,
+        dailyPointsMax,
+        bonusInquebravelEnabled,
+        bonusInquebravelDays,
+        bonusInquebravelPoints,
+        bonusDespertaEnabled,
+        bonusDespertaHour,
+        bonusDespertaMin,
+        bonusDespertaPoints,
+        travaRepeticaoEnabled,
+        travaRepeticaoMax,
+        muralText,
+        desempates: {
+          banco: { enabled: bancoDesempateEnabled, ordem: bancoDesempateOrdem },
+          passos: { enabled: passosDesempateEnabled, ordem: passosDesempateOrdem },
+          km: { enabled: kmDesempateEnabled, ordem: kmDesempateOrdem },
+          tempo: { enabled: tempoDesempateEnabled, ordem: tempoDesempateOrdem }
+        }
+      },
+      enabledActivities,
+      modalidades: {
+        Musculacao: { muscTempoMinEnabled, muscTempoMinMinutes, muscTempoMinPoints, muscStepEnabled, muscStepsList },
+        Crossfit: { crossTempoMinEnabled, crossTempoMinMinutes, crossTempoMinPoints, crossStepEnabled, crossStepsList },
+        Aerobico: { aeroTempoMinEnabled, aeroTempoMinMinutes, aeroTempoMinPoints, aeroStepEnabled, aeroStepsList },
+        Corrida: { corrTempoMinEnabled, corrTempoMinMinutes, corrTempoMinPoints, corrStepTempoEnabled, corrTimeStepsList, corrKmMinEnabled, corrKmMinDistance, corrKmMinPoints, corrStepKmEnabled, corrKmStepsList },
+        Caminhada: { camiTempoMinEnabled, camiTempoMinMinutes, camiTempoMinPoints, camiStepTempoEnabled, camiTimeStepsList, camiKmMinEnabled, camiKmMinDistance, camiKmMinPoints, camiStepKmEnabled, camiKmStepsList },
+        Bike: { bikeTempoMinEnabled, bikeTempoMinMinutes, bikeTempoMinPoints, bikeStepTempoEnabled, bikeTimeStepsList, bikeKmMinEnabled, bikeKmMinDistance, bikeKmMinPoints, bikeStepKmEnabled, bikeKmStepsList },
+        Lutas: { lutasTempoMinEnabled, lutasTempoMinMinutes, lutasTempoMinPoints },
+        EsportesColetivos: { coletivosTempoMinEnabled, coletivosTempoMinMinutes, coletivosTempoMinPoints },
+        PassosDiarios: { passosMultEnabled, passosMultValue }
+      }
+    };
+
+    try {
+      const { error } = await supabase
+        .from('challenges_v2')
+        .update({ rules: rulesPayload })
+        .eq('id', adminLeagueId);
+
+      if (error) throw error;
+      alert('Sucesso! Todas as regras foram salvas para esta liga.');
+      if (fetchDataFromSupabase) await fetchDataFromSupabase();
+    } catch (err) {
+      alert('Erro ao salvar regras: ' + err.message);
+    }
+  }
+
+  // 📂 CARREGA AS REGRAS SALVAS SEMPRE QUE TROCAR DE LIGA NO SELETOR
+  useEffect(() => {
+    const r = currentAdminLeague?.rules;
+    if (!r) return;
+
+    if (r.base) {
+      if (r.base.leagueDuration) setLeagueDuration(r.base.leagueDuration);
+      setDailyPointsEnabled(!!r.base.dailyPointsEnabled);
+      setDailyPointsMax(r.base.dailyPointsMax || '');
+      setBonusInquebravelEnabled(!!r.base.bonusInquebravelEnabled);
+      setBonusInquebravelDays(r.base.bonusInquebravelDays || '');
+      setBonusInquebravelPoints(r.base.bonusInquebravelPoints || '');
+      setBonusDespertaEnabled(!!r.base.bonusDespertaEnabled);
+      setBonusDespertaHour(r.base.bonusDespertaHour || '05');
+      setBonusDespertaMin(r.base.bonusDespertaMin || '00');
+      setBonusDespertaPoints(r.base.bonusDespertaPoints || '');
+      setTravaRepeticaoEnabled(!!r.base.travaRepeticaoEnabled);
+      setTravaRepeticaoMax(r.base.travaRepeticaoMax || '1');
+      setMuralText(r.base.muralText || '');
+
+      if (r.base.desempates) {
+        if (r.base.desempates.banco) {
+          setBancoDesempateEnabled(!!r.base.desempates.banco.enabled);
+          setBancoDesempateOrdem(r.base.desempates.banco.ordem || '1º');
+        }
+        if (r.base.desempates.passos) {
+          setPassosDesempateEnabled(!!r.base.desempates.passos.enabled);
+          setPassosDesempateOrdem(r.base.desempates.passos.ordem || '2º');
+        }
+        if (r.base.desempates.km) {
+          setKmDesempateEnabled(!!r.base.desempates.km.enabled);
+          setKmDesempateOrdem(r.base.desempates.km.ordem || '3º');
+        }
+        if (r.base.desempates.tempo) {
+          setTempoDesempateEnabled(!!r.base.desempates.tempo.enabled);
+          setTempoDesempateOrdem(r.base.desempates.tempo.ordem || '4º');
+        }
+      }
+    }
+
+    if (r.enabledActivities) {
+      setEnabledActivities(prev => ({ ...prev, ...r.enabledActivities }));
+    }
+
+    if (r.modalidades) {
+      const m = r.modalidades;
+      if (m.Musculacao) {
+        setMuscTempoMinEnabled(!!m.Musculacao.muscTempoMinEnabled);
+        setMuscTempoMinMinutes(m.Musculacao.muscTempoMinMinutes || '');
+        setMuscTempoMinPoints(m.Musculacao.muscTempoMinPoints || '');
+        setMuscStepEnabled(!!m.Musculacao.muscStepEnabled);
+        if (Array.isArray(m.Musculacao.muscStepsList)) setMuscStepsList(m.Musculacao.muscStepsList);
+      }
+      if (m.Crossfit) {
+        setCrossTempoMinEnabled(!!m.Crossfit.crossTempoMinEnabled);
+        setCrossTempoMinMinutes(m.Crossfit.crossTempoMinMinutes || '');
+        setCrossTempoMinPoints(m.Crossfit.crossTempoMinPoints || '');
+        setCrossStepEnabled(!!m.Crossfit.crossStepEnabled);
+        if (Array.isArray(m.Crossfit.crossStepsList)) setCrossStepsList(m.Crossfit.crossStepsList);
+      }
+      if (m.Aerobico) {
+        setAeroTempoMinEnabled(!!m.Aerobico.aeroTempoMinEnabled);
+        setAeroTempoMinMinutes(m.Aerobico.aeroTempoMinMinutes || '');
+        setAeroTempoMinPoints(m.Aerobico.aeroTempoMinPoints || '');
+        setAeroStepEnabled(!!m.Aerobico.aeroStepEnabled);
+        if (Array.isArray(m.Aerobico.aeroStepsList)) setAeroStepsList(m.Aerobico.aeroStepsList);
+      }
+      if (m.Corrida) {
+        setCorrTempoMinEnabled(!!m.Corrida.corrTempoMinEnabled);
+        setCorrTempoMinMinutes(m.Corrida.corrTempoMinMinutes || '');
+        setCorrTempoMinPoints(m.Corrida.corrTempoMinPoints || '');
+        setCorrStepTempoEnabled(!!m.Corrida.corrStepTempoEnabled);
+        if (Array.isArray(m.Corrida.corrTimeStepsList)) setCorrTimeStepsList(m.Corrida.corrTimeStepsList);
+        setCorrKmMinEnabled(!!m.Corrida.corrKmMinEnabled);
+        setCorrKmMinDistance(m.Corrida.corrKmMinDistance || '');
+        setCorrKmMinPoints(m.Corrida.corrKmMinPoints || '');
+        setCorrStepKmEnabled(!!m.Corrida.corrStepKmEnabled);
+        if (Array.isArray(m.Corrida.corrKmStepsList)) setCorrKmStepsList(m.Corrida.corrKmStepsList);
+      }
+      if (m.Caminhada) {
+        setCamiTempoMinEnabled(!!m.Caminhada.camiTempoMinEnabled);
+        setCamiTempoMinMinutes(m.Caminhada.camiTempoMinMinutes || '');
+        setCamiTempoMinPoints(m.Caminhada.camiTempoMinPoints || '');
+        setCamiStepTempoEnabled(!!m.Caminhada.camiStepTempoEnabled);
+        if (Array.isArray(m.Caminhada.camiTimeStepsList)) setCamiTimeStepsList(m.Caminhada.camiTimeStepsList);
+        setCamiKmMinEnabled(!!m.Caminhada.camiKmMinEnabled);
+        setCamiKmMinDistance(m.Caminhada.camiKmMinDistance || '');
+        setCamiKmMinPoints(m.Caminhada.camiKmMinPoints || '');
+        setCamiStepKmEnabled(!!m.Caminhada.camiStepKmEnabled);
+        if (Array.isArray(m.Caminhada.camiKmStepsList)) setCamiKmStepsList(m.Caminhada.camiKmStepsList);
+      }
+      if (m.Bike) {
+        setBikeTempoMinEnabled(!!m.Bike.bikeTempoMinEnabled);
+        setBikeTempoMinMinutes(m.Bike.bikeTempoMinMinutes || '');
+        setBikeTempoMinPoints(m.Bike.bikeTempoMinPoints || '');
+        setBikeStepTempoEnabled(!!m.Bike.bikeStepTempoEnabled);
+        if (Array.isArray(m.Bike.bikeTimeStepsList)) setBikeTimeStepsList(m.Bike.bikeTimeStepsList);
+        setBikeKmMinEnabled(!!m.Bike.bikeKmMinEnabled);
+        setBikeKmMinDistance(m.Bike.bikeKmMinDistance || '');
+        setBikeKmMinPoints(m.Bike.bikeKmMinPoints || '');
+        setBikeStepKmEnabled(!!m.Bike.bikeStepKmEnabled);
+        if (Array.isArray(m.Bike.bikeKmStepsList)) setBikeKmStepsList(m.Bike.bikeKmStepsList);
+      }
+      if (m.Lutas) {
+        setLutasTempoMinEnabled(!!m.Lutas.lutasTempoMinEnabled);
+        setLutasTempoMinMinutes(m.Lutas.lutasTempoMinMinutes || '');
+        setLutasTempoMinPoints(m.Lutas.lutasTempoMinPoints || '');
+      }
+      if (m.EsportesColetivos) {
+        setColetivosTempoMinEnabled(!!m.EsportesColetivos.coletivosTempoMinEnabled);
+        setColetivosTempoMinMinutes(m.EsportesColetivos.coletivosTempoMinMinutes || '');
+        setColetivosTempoMinPoints(m.EsportesColetivos.coletivosTempoMinPoints || '');
+      }
+      if (m.PassosDiarios) {
+        setPassosMultEnabled(!!m.PassosDiarios.passosMultEnabled);
+        setPassosMultValue(m.PassosDiarios.passosMultValue || '0.1');
+      }
+    }
+  }, [adminLeagueId, currentAdminLeague]);
     // ⚙️ Estado para controlar a abertura da janela de regras da liga
   const [isRulesModalOpen, setIsRulesModalOpen] = useState(false);
     // 📂 Estados de controle para o retângulo expansível de regras
@@ -1216,7 +1393,7 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
                     <View style={{ backgroundColor: '#FFFFFF', borderRadius: 6, borderWidth: 1, borderColor: '#CBD5E1', padding: 4 }}>
                       <TextInput
                         value={muralText}
-                        onChangeText={(txt) => { if(txt.length <= 500) muralText && setMuralText(txt); }}
+                        onChangeText={(txt) => { if (txt.length <= 500) setMuralText(txt); }}
                         placeholder="Digite as regras, valores em dinheiro, diretrizes das fotos comprobatórias, etc..."
                         placeholderTextColor="#94A3B8"
                         multiline={true}
@@ -1245,7 +1422,7 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
 
             {/* 💾 BOTÃO MESTRE UNIFICADO: SALVAR TODAS AS REGRAS DA LIGA (FIXO NA BASE) */}
             <TouchableOpacity
-              onPress={() => {
+              onPress={handleSaveLeagueRules}
                 alert("Sucesso! Todas as configurações foram salvas em stand-by e enviadas ao banco de dados.");
               }}
               style={{
