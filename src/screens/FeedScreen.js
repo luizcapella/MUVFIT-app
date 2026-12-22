@@ -1,6 +1,7 @@
 // src/screens/FeedScreen.js
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, Image, TouchableOpacity, TextInput } from 'react-native';
+import CustomPicker from '../components/CustomPicker';
 
 export default function FeedScreen({ 
   feedPosts, 
@@ -8,12 +9,31 @@ export default function FeedScreen({
   commentInputs, 
   setCommentInputs, 
   handleLikePost, 
-  handleAddComment 
+  handleAddComment,
+  challenges,
+  activeChallengeId,
+  setActiveChallengeId
 }) {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.pageTitle}>🔥 Feed de Atividades</Text>
-      
+
+      {/* Seletor de Liga próprio do Feed */}
+      {Array.isArray(challenges) && challenges.length > 0 && (
+        <View style={styles.leaguePickerBox}>
+          <CustomPicker
+            label="🎯 Selecione a Liga:"
+            selectedValue={activeChallengeId}
+            onValueChange={(val) => {
+              if (setActiveChallengeId) setActiveChallengeId(val);
+            }}
+            options={challenges.map(c => ({
+              label: String(c?.title || c?.name || 'Desafio'),
+              value: String(c?.id || '')
+            }))}
+          />
+        </View>
+      )}
       {feedPosts.length === 0 ? (
         <Text style={styles.emptyText}>Nenhum treino registrado ainda nesta liga. Seja o primeiro!</Text>
       ) : (
@@ -102,6 +122,12 @@ export default function FeedScreen({
 const styles = StyleSheet.create({
   container: { padding: 16, backgroundColor: '#f8fafc' },
   pageTitle: { fontSize: 18, fontWeight: 'bold', color: '#1e3a8a', marginBottom: 16 },
+  leaguePickerBox: {
+    backgroundColor: '#1e3a8a',
+    padding: 10,
+    borderRadius: 8,
+    marginBottom: 16
+  },
   emptyText: { fontSize: 13, color: '#64748b', fontStyle: 'italic', textAlign: 'center', marginTop: 24 },
   postCard: { backgroundColor: '#ffffff', borderRadius: 12, padding: 16, marginBottom: 20, borderWidth: 1, borderColor: '#e2e8f0', elevation: 2 },
   userInfoRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
