@@ -2,12 +2,14 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, Image, TouchableOpacity } from 'react-native';
 import { supabase } from '../../supabaseClient';
+import CustomPicker from '../components/CustomPicker';
 
 export default function RankingScreen({
   memberships,
   currentUser,
   onNavigateToProfile,
   activeChallengeId,
+  setActiveChallengeId,
   challenges
 }) {
   const [profiles, setProfiles] = React.useState([]);
@@ -201,6 +203,23 @@ export default function RankingScreen({
         </View>
       </View>
 
+{/* Seletor de Liga próprio do Ranking */}
+      {Array.isArray(challenges) && challenges.length > 0 && (
+        <View style={styles.leaguePickerBox}>
+          <CustomPicker
+            label="🎯 Selecione a Liga:"
+            selectedValue={currentLeagueId}
+            onValueChange={(val) => {
+              if (setActiveChallengeId) setActiveChallengeId(val);
+            }}
+            options={challenges.map(c => ({
+              label: String(c?.title || c?.name || 'Desafio'),
+              value: String(c?.id || '')
+            }))}
+          />
+        </View>
+      )}
+
       {sortedRanking.length === 0 ? (
         <Text style={styles.emptyText}>Nenhum participante pontuou neste desafio ainda.</Text>
       ) : (
@@ -306,5 +325,11 @@ const styles = StyleSheet.create({
   smartBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: 'bold' },
   btnJoinChallenge: { backgroundColor: '#F97316' },
   btnSpectator: { backgroundColor: '#1E3A8A' },
-  btnGray: { backgroundColor: '#94A3B8' }
+  btnGray: { backgroundColor: '#94A3B8' },
+  leaguePickerBox: {
+    backgroundColor: '#1e3a8a',
+    padding: 10,
+    borderRadius: 8,
+    marginBottom: 16
+  }
 });
