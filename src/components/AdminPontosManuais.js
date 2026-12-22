@@ -6,13 +6,15 @@ export default function AdminPontosManuais({
   setIsOpen,
   states,
   enabledActivities,
-  ligasDisponiveis = [], // Receberá as ligas do banco
-  atletasAtivos = []     // Receberá os atletas do banco filtrados
+  selectedLeague = null, // Liga vinda do seletor do topo
+  atletasAtivos = []     // Atletas filtrados da liga selecionada
 }) {
 
-    const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showDatePicker, setShowDatePicker] = useState(false);
 
   if (!isOpen || !states) return null;
+
+  const ligaAtual = selectedLeague || states.manualLigaSelecionada;
 
   const modalidadesLista = [
     'Musculação', 'Aeróbico', 'Crossfit', 'Corrida', 
@@ -50,60 +52,31 @@ export default function AdminPontosManuais({
 
       <View style={{ padding: 12, backgroundColor: '#F1F5F9' }}>
         
-        {/* a. DROPDOWN: SELECIONAR LIGA */}
-        <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 }}>a. Selecionar Liga *</Text>
-        <View style={{ position: 'relative', marginBottom: 12, zIndex: states.openManualDropdown === 'liga' ? 99999 : 10 }}>
-          <TouchableOpacity
-            onPress={() => states.setOpenManualDropdown(states.openManualDropdown === 'liga' ? null : 'liga')}
-            style={{ height: 38, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 6, justifyContent: 'center', paddingHorizontal: 12, backgroundColor: '#FFFFFF' }}
-          >
-            <Text style={{ fontSize: 13, color: states.manualLigaSelecionada ? '#1E3A8A' : '#94A3B8', fontWeight: states.manualLigaSelecionada ? '700' : '400' }}>
-              {states.manualLigaSelecionada ? states.manualLigaSelecionada.nome : 'Selecione uma liga administrada...'}
-            </Text>
-          </TouchableOpacity>
-          {states.openManualDropdown === 'liga' && (
-            <View style={{ position: 'absolute', top: 40, left: 0, right: 0, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 6, maxHeight: 150, elevation: 5, zIndex: 99999 }}>
-              <ScrollView nestedScrollEnabled={true}>
-                {ligasDisponiveis.length === 0 ? (
-                  <Text style={{ padding: 10, fontSize: 12, color: '#94A3B8', textAlign: 'center' }}>Nenhuma liga encontrada</Text>
-                ) : ligasDisponiveis.map((liga) => (
-                  <TouchableOpacity
-                    key={liga.id}
-                    onPress={() => { states.setManualLigaSelecionada(liga); states.setManualAtletaSelecionado(null); states.setOpenManualDropdown(null); }}
-                    style={{ padding: 10, borderBottomWidth: 0.5, borderBottomColor: '#E2E8F0', backgroundColor: states.manualLigaSelecionada?.id === liga.id ? '#F0F5FF' : 'transparent' }}
-                  >
-                    <Text style={{ fontSize: 13, color: '#334155' }}>{liga.nome}</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
-          )}
-        </View>
-
-        {/* b. DROPDOWN: SELECIONAR ATLETA ATIVO */}
-        <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 }}>b. Selecionar Atleta Ativo *</Text>
+        {/* a. DROPDOWN: SELECIONAR ATLETA ATIVO */}
+        <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 }}>a. Selecionar Atleta Ativo *</Text>
         <View style={{ position: 'relative', marginBottom: 12, zIndex: states.openManualDropdown === 'atleta' ? 99998 : 9 }}>
           <TouchableOpacity
-            disabled={!states.manualLigaSelecionada}
             onPress={() => states.setOpenManualDropdown(states.openManualDropdown === 'atleta' ? null : 'atleta')}
-            style={{ height: 38, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 6, justifyContent: 'center', paddingHorizontal: 12, backgroundColor: states.manualLigaSelecionada ? '#FFFFFF' : '#E2E8F0' }}
+            style={{ height: 38, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 6, justifyContent: 'center', paddingHorizontal: 12, backgroundColor: '#FFFFFF' }}
           >
             <Text style={{ fontSize: 13, color: states.manualAtletaSelecionado ? '#1E3A8A' : '#94A3B8', fontWeight: states.manualAtletaSelecionado ? '700' : '400' }}>
-              {!states.manualLigaSelecionada ? '⚠️ Selecione uma liga primeiro...' : (states.manualAtletaSelecionado ? states.manualAtletaSelecionado.nome : 'Selecione um atleta ativo...')}
+              {states.manualAtletaSelecionado
+                ? (states.manualAtletaSelecionado.name || states.manualAtletaSelecionado.nome || 'Atleta')
+                : 'Selecione um atleta ativo...'}
             </Text>
           </TouchableOpacity>
-          {states.openManualDropdown === 'atleta' && states.manualLigaSelecionada && (
+          {states.openManualDropdown === 'atleta' && (
             <View style={{ position: 'absolute', top: 40, left: 0, right: 0, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 6, maxHeight: 150, elevation: 5, zIndex: 99999 }}>
               <ScrollView nestedScrollEnabled={true}>
                 {atletasAtivos.length === 0 ? (
                   <Text style={{ padding: 10, fontSize: 12, color: '#94A3B8', textAlign: 'center' }}>Nenhum atleta ativo nesta liga</Text>
                 ) : atletasAtivos.map((atleta) => (
                   <TouchableOpacity
-                    key={atleta.id}
+                    key={atleta.id || atleta.user_id}
                     onPress={() => { states.setManualAtletaSelecionado(atleta); states.setOpenManualDropdown(null); }}
                     style={{ padding: 10, borderBottomWidth: 0.5, borderBottomColor: '#E2E8F0', backgroundColor: states.manualAtletaSelecionado?.id === atleta.id ? '#F0F5FF' : 'transparent' }}
                   >
-                    <Text style={{ fontSize: 13, color: '#334155' }}>{atleta.nome}</Text>
+                    <Text style={{ fontSize: 13, color: '#334155' }}>{atleta.name || atleta.nome || 'Atleta MuvFit'}</Text>
                   </TouchableOpacity>
                 ))}
               </ScrollView>
@@ -111,8 +84,8 @@ export default function AdminPontosManuais({
           )}
         </View>
 
-        {/* c. DROPDOWN: MODALIDADES DE TREINO (COM TRAVA LARANJA) */}
-        <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 }}>c. Modalidade de Treino *</Text>
+        {/* b. DROPDOWN: MODALIDADES DE TREINO (COM TRAVA LARANJA) */}
+        <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 }}>b. Modalidade de Treino *</Text>
         <View style={{ position: 'relative', marginBottom: 12, zIndex: states.openManualDropdown === 'modalidade' ? 99997 : 8 }}>
           <TouchableOpacity
             onPress={() => states.setOpenManualDropdown(states.openManualDropdown === 'modalidade' ? null : 'modalidade')}
@@ -148,9 +121,8 @@ export default function AdminPontosManuais({
           )}
         </View>
 
-                          {/* d. SELETOR DE DATA VISUAL NATIVO (CALENDÁRIO FUNCIONAL REFORMULADO) */}
-        <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 }}>d. Data da Atividade *</Text>
-        
+        {/* c. SELETOR DE DATA VISUAL NATIVO (CALENDÁRIO FUNCIONAL REFORMULADO) */}
+        <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 }}>c. Data da Atividade *</Text>
         <View style={{ marginBottom: 12, height: 38, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 6, backgroundColor: '#FFFFFF', justifyContent: 'center', paddingHorizontal: 8 }}>
           <input
             type="date"
@@ -176,9 +148,9 @@ export default function AdminPontosManuais({
         </View>
 
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
-          {/* e. TEMPO DA ATIVIDADE */}
+          {/* d. TEMPO DA ATIVIDADE */}
           <View style={{ flex: ['Corrida', 'Caminhada', 'Bike'].includes(states.manualModalidade) ? 0.48 : 1 }}>
-            <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 }}>e. Tempo (Minutos)</Text>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 }}>d. Tempo (Minutos)</Text>
             <TextInput
               value={states.manualTempo}
               onChangeText={states.setManualTempo}
@@ -188,10 +160,10 @@ export default function AdminPontosManuais({
             />
           </View>
 
-          {/* f. DISTÂNCIA PERCORRIDA (CONDICIONAL SÓ PARA CORRIDA, CAMINHADA OU BIKE) */}
+          {/* e. DISTÂNCIA PERCORRIDA (CONDICIONAL SÓ PARA CORRIDA, CAMINHADA OU BIKE) */}
           {['Corrida', 'Caminhada', 'Bike'].includes(states.manualModalidade) && (
             <View style={{ flex: 0.48 }}>
-              <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 }}>f. Distância (KM)</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 }}>e. Distância (KM)</Text>
               <TextInput
                 value={states.manualDistancia}
                 onChangeText={states.setManualDistancia}
@@ -203,8 +175,8 @@ export default function AdminPontosManuais({
           )}
         </View>
 
-        {/* g. ADIÇÃO DE PONTUAÇÃO OBRIGATÓRIA */}
-        <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 }}>g. Adição de Pontuação Geral *</Text>
+        {/* f. ADIÇÃO DE PONTUAÇÃO OBRIGATÓRIA */}
+        <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 }}>f. Adição de Pontuação Geral *</Text>
         <TextInput
           value={states.manualPontos}
           onChangeText={states.setManualPontos}
@@ -213,8 +185,8 @@ export default function AdminPontosManuais({
           style={{ height: 38, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 6, paddingHorizontal: 12, fontSize: 13, color: '#334155', backgroundColor: '#FFFFFF', marginBottom: 16 }}
         />
 
-        {/* h. CHECKBOXES DE ADIÇÃO DE BÔNUS EXTRA */}
-        <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 8 }}>h. Adição de Bônus da Base da Liga (Opcional):</Text>
+        {/* g. CHECKBOXES DE ADIÇÃO DE BÔNUS EXTRA */}
+        <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 8 }}>g. Adição de Bônus da Base da Liga (Opcional):</Text>
         
         {/* BÔNUS: O INQUEBRÁVEL */}
         <TouchableOpacity
@@ -241,11 +213,12 @@ export default function AdminPontosManuais({
         {/* BOTÃO DISPARADOR DE GRAVAÇÃO */}
         <TouchableOpacity
           onPress={() => {
-            if (!states.manualLigaSelecionada || !states.manualAtletaSelecionado || !states.manualModalidade || !states.manualData || !states.manualPontos) {
-              alert("⚠️ Erro: Preencha todos os campos obrigatórios (a, b, c, d, g).");
+            if (!ligaAtual || !states.manualAtletaSelecionado || !states.manualModalidade || !states.manualData || !states.manualPontos) {
+              alert("⚠️ Erro: Preencha todos os campos obrigatórios (a, b, c, f).");
               return;
             }
-            alert(`Sucesso! Pontuação de ${states.manualPontos} pts adicionada para o atleta ${states.manualAtletaSelecionado.nome} em stand-by.`);
+            const nomeAtleta = states.manualAtletaSelecionado.name || states.manualAtletaSelecionado.nome || 'Atleta';
+            alert(`Sucesso! Pontuação de ${states.manualPontos} pts adicionada para o atleta ${nomeAtleta} em stand-by.`);
           }}
           style={{ backgroundColor: '#10B981', paddingVertical: 12, borderRadius: 6, alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 2, elevation: 2 }}
         >
