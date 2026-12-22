@@ -69,13 +69,22 @@ export default function RankingScreen({
 
       if (chalError) throw chalError;
 
-      // 2. Atualiza o status na liga para ATLETA PENDENTE
+      // 2. Atualiza ou cria o vínculo na liga como ATLETA PENDENTE
       if (userMembership?.id) {
         const { error: memError } = await supabase
           .from('league_memberships')
           .update({ status: 'ATLETA PENDENTE' })
           .eq('id', userMembership.id);
         if (memError) throw memError;
+      } else {
+        const { error: memInsertError } = await supabase
+          .from('league_memberships')
+          .insert([{
+            user_id: currentUser.id,
+            league_id: currentLeagueId,
+            status: 'ATLETA PENDENTE'
+          }]);
+        if (memInsertError) throw memInsertError;
       }
 
       alert('Solicitação enviada! Aguarde a aprovação do administrador.');
@@ -164,7 +173,7 @@ export default function RankingScreen({
               <TouchableOpacity
                 style={[styles.smartBtn, styles.btnJoinChallenge]}
                 onPress={handleJoinChallenge}
-                disabled={isSubmitting || !userMembership}
+                disabled={isSubmitting}
               >
                 <Text style={styles.smartBtnText}>
                   {isSubmitting ? 'Enviando...' : '⚡ Tornar-se Atleta Ativo'}
