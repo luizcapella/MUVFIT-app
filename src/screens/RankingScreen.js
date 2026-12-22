@@ -172,6 +172,36 @@ export default function RankingScreen({
 
   const podiumEmojis = ['🥇', '🥈', '🥉'];
 
+  // Separa os membros da liga atual entre Atletas Ativos e Telespectadores
+  const activeAthletes = (leagueMembers || [])
+    .filter(m => m.status === 'ATLETA ATIVO')
+    .map(m => {
+      const prof = (profiles || []).find(p => String(p.id) === String(m.user_id));
+      return {
+        ...m,
+        name: prof?.nickname || prof?.full_name || 'Atleta MuvFit',
+        avatar: prof?.avatar_url || 'https://via.placeholder.com/100',
+        points: m.points || 0,
+        tiebreakers: {
+          bancoPontos: m.bank_points || 0,
+          passos: m.daily_steps || 0,
+          km: m.total_km || 0,
+          tempo: m.total_minutes || 0
+        }
+      };
+    })
+    .sort((a, b) => b.points - a.points);
+
+  const spectators = (leagueMembers || [])
+    .filter(m => m.status !== 'ATLETA ATIVO')
+    .map(m => {
+      const prof = (profiles || []).find(p => String(p.id) === String(m.user_id));
+      return {
+        ...m,
+        name: prof?.nickname || prof?.full_name || 'Membro MuvFit',
+        avatar: prof?.avatar_url || 'https://via.placeholder.com/100'
+      };
+    });
   return (
     <ScrollView contentContainerStyle={styles.container}>
       {/* CABEÇALHO COMPACTO COM BOTÃO DE STATUS NA PARTE SUPERIOR */}
