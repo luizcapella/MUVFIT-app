@@ -314,12 +314,14 @@ export default function DashboardScreen({
         <View style={styles.profileMetaInfo}>
           <Text style={styles.athleteProfileName}>👋 {profileNickname || profileName || 'Atleta MuvFit'}</Text>
           <Text style={styles.athleteAgeLabel}>📅 Idade: {calculateComputedAge(profileBirthDate)}</Text>
-          <Text style={styles.statusBadgeText}>
-            ⚙️ Status:{' '}
-            <Text style={{ color: statusDisplay.color, fontWeight: 'bold' }}>
-              {statusDisplay.label}
+         {selectedLeagueFilter !== 'all' && (
+            <Text style={styles.statusBadgeText}>
+              ⚙️ Status:{' '}
+              <Text style={{ color: statusDisplay.color, fontWeight: 'bold' }}>
+                {statusDisplay.label}
+              </Text>
             </Text>
-          </Text>
+          )}
           
                     {isOwner && (
             <TouchableOpacity style={styles.editProfileTriggerBtn} onPress={() => setIsEditModalOpen(true)}>
