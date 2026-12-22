@@ -149,6 +149,50 @@ export default function RankingScreen({
     }
   }
 
+// Solicitar entrada na liga (não membro -> MEMBRO PENDENTE)
+  async function handleRequestMembership() {
+    if (!currentUser?.id || !currentLeagueId) return;
+    setIsSubmitting(true);
+    try {
+      const { error } = await supabase
+        .from('league_memberships')
+        .upsert(
+          {
+            league_id: currentLeagueId,
+            user_id: currentUser.id,
+            status: 'MEMBRO PENDENTE'
+          },
+          { onConflict: 'league_id,user_id' }
+        );
+      if (error) throw error;
+      await loadUserStatus();
+    } catch (err) {
+      console.error('Erro ao solicitar entrada na liga:', err);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  // Cancelar solicitação de entrada na liga (MEMBRO PENDENTE -> remove)
+  async function handleCancelMembership() {
+    if (!currentUser?.id || !currentLeagueId) return;
+    setIsSubmitting(true);
+    try {
+      const { error } = await supabase
+        .from('league_memberships')
+        .delete()
+        .eq('league_id', currentLeagueId)
+        .eq('user_id', currentUser.id)
+        .eq('status', 'MEMBRO PENDENTE');
+      if (error) throw error;
+      await loadUserStatus();
+    } catch (err) {
+      console.error('Erro ao cancelar solicitação:', err);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+  
   React.useEffect(() => {
     async function loadProfiles() {
       try {
@@ -193,7 +237,7 @@ export default function RankingScreen({
     .sort((a, b) => b.points - a.points);
 
   const spectators = (leagueMembers || [])
-    .filter(m => m.status !== 'ATLETA ATIVO')
+    .filter(m => m.status !== 'ATLETA ATIVO' && m.status !== 'MEMBRO PENDENTE')
     .map(m => {
       const prof = (profiles || []).find(p => String(p.id) === String(m.user_id));
       return {
@@ -213,37 +257,57 @@ export default function RankingScreen({
 
         {/* BOTÃO MENOR, INTELIGENTE E ALINHADO NO TOPO */}
         <View style={styles.actionHeaderContainer}>
-          {!userMembership || userMembership.status === 'TELESPECTADOR' ? (
-            isLeagueClosed ? (
-              <View style={[styles.smartBtn, styles.btnGray]}>
-                <Text style={styles.smartBtnText}>Inscrições Encerradas</Text>
-              </View>
-            ) : (
+          {!userMembership ? (
               <TouchableOpacity
-                style={[styles.smartBtn, styles.btnJoinChallenge]}
-                onPress={handleJoinChallenge}
+                style={[styles.smartBtn, styles.btnRequestMember]}
+                onPress={handleRequestMembership}
                 disabled={isSubmitting}
               >
                 <Text style={styles.smartBtnText}>
-                  {isSubmitting ? 'Enviando...' : '⚡ Tornar-se Atleta Ativo'}
+                  {isSubmitting ? 'Enviando...' : 'Tornar-se Membro'}
                 </Text>
               </TouchableOpacity>
-            )
-          ) : userMembership.status === 'ATLETA PENDENTE' ? (
-            <View style={[styles.smartBtn, styles.btnGray]}>
-              <Text style={styles.smartBtnText}>Pendente de Aprovação</Text>
-            </View>
-          ) : userMembership.status === 'ATLETA ATIVO' ? (
-            <TouchableOpacity
-              style={[styles.smartBtn, styles.btnSpectator]}
-              onPress={handleBecomeSpectator}
-              disabled={isSubmitting}
-            >
-              <Text style={styles.smartBtnText}>
-                {isSubmitting ? 'Aguarde...' : 'Tornar-se Telespectador'}
-              </Text>
-            </TouchableOpacity>
-          ) : null}
+            ) : userMembership.status === 'MEMBRO PENDENTE' ? (
+              <TouchableOpacity
+                style={[styles.smartBtn, styles.btnCancelMember]}
+                onPress={handleCancelMembership}
+                disabled={isSubmitting}
+              >
+                <Text style={styles.smartBtnText}>
+                  {isSubmitting ? 'Cancelando...' : 'Cancelar Solicitação'}
+                </Text>
+              </TouchableOpacity>
+            ) : userMembership.status === 'TELESPECTADOR' ? (
+              isLeagueClosed ? (
+                <View style={[styles.smartBtn, styles.btnGray]}>
+                  <Text style={styles.smartBtnText}>Inscrições Encerradas</Text>
+                </View>
+              ) : (
+                <TouchableOpacity
+                  style={[styles.smartBtn, styles.btnJoinChallenge]}
+                  onPress={handleJoinChallenge}
+                  disabled={isSubmitting}
+                >
+                  <Text style={styles.smartBtnText}>
+                    {isSubmitting ? 'Enviando...' : '⚡ Tornar-se Atleta Ativo'}
+                  </Text>
+                </TouchableOpacity>
+              )
+            ) : userMembership.status === 'ATLETA PENDENTE' ? (
+              <View style={[styles.smartBtn, styles.btnGray]}>
+                <Text style={styles.smartBtnText}>Pendente de Aprovação</Text>
+              </View>
+            ) : userMembership.status === 'ATLETA ATIVO' ? (
+              <TouchableOpacity
+                style={[styles.smartBtn, styles.btnSpectator]}
+                onPress={handleBecomeSpectator}
+                disabled={isSubmitting}
+              >
+                <Text style={styles.smartBtnText}>
+                  {isSubmitting ? 'Aguarde...' : 'Tornar-se Telespectador'}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
         </View>
       </View>
 
@@ -482,6 +546,8 @@ const styles = StyleSheet.create({
   btnJoinChallenge: { backgroundColor: '#F97316' },
   btnSpectator: { backgroundColor: '#1E3A8A' },
   btnGray: { backgroundColor: '#94A3B8' },
+  btnRequestMember: { backgroundColor: '#2563EB' },
+btnCancelMember: { backgroundColor: '#DC2626' },
   leaguePickerBox: {
     backgroundColor: '#1e3a8a',
     padding: 10,
