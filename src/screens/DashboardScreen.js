@@ -86,7 +86,51 @@ export default function DashboardScreen({
   const [isLeaguePickerOpen, setIsLeaguePickerOpen] = useState(false);
   // Se não houver ID selecionado ou se o ID for igual ao meu, eu sou o dono do perfil
   const isOwner = !selectedProfileId || selectedProfileId === currentUser?.id;
+// Status real do atleta na liga (TELESPECTADOR, ATLETA PENDENTE, ATLETA ATIVO)
+  const [athleteStatus, setAthleteStatus] = useState('TELESPECTADOR');
 
+  useEffect(() => {
+    const fetchAthleteStatus = async () => {
+      const targetUserId = selectedProfileId || currentUser?.id;
+      const targetLeagueId =
+        selectedLeagueFilter !== 'all'
+          ? selectedLeagueFilter
+          : challenges?.[0]?.id;
+
+      if (!targetUserId || !targetLeagueId) {
+        setAthleteStatus('TELESPECTADOR');
+        return;
+      }
+
+      try {
+        const { data } = await supabase
+          .from('league_memberships')
+          .select('status')
+          .eq('user_id', targetUserId)
+          .eq('league_id', targetLeagueId)
+          .maybeSingle();
+
+        setAthleteStatus(data?.status || 'TELESPECTADOR');
+      } catch (err) {
+        console.log('Erro ao buscar status do atleta:', err);
+        setAthleteStatus('TELESPECTADOR');
+      }
+    };
+
+    fetchAthleteStatus();
+  }, [selectedProfileId, currentUser?.id, selectedLeagueFilter, challenges]);
+
+  const getStatusDisplay = () => {
+    if (athleteStatus === 'ATLETA ATIVO') {
+      return { label: 'Atleta Ativo', color: '#22c55e' }; // Verde
+    }
+    if (athleteStatus === 'ATLETA PENDENTE') {
+      return { label: 'Atleta Pendente', color: '#facc15' }; // Amarelo
+    }
+    return { label: 'Telespectador', color: '#60a5fa' }; // Azul
+  };
+
+  const statusDisplay = getStatusDisplay();
 
   // Estados dos campos do Perfil do Atleta
   const [profileName, setProfileName] = useState(currentUser?.name || '');
@@ -269,7 +313,12 @@ export default function DashboardScreen({
         <View style={styles.profileMetaInfo}>
           <Text style={styles.athleteProfileName}>👋 {profileNickname || profileName || 'Atleta MuvFit'}</Text>
           <Text style={styles.athleteAgeLabel}>📅 Idade: {calculateComputedAge(profileBirthDate)}</Text>
-          <Text style={styles.statusBadgeText}>⚙️ Status: <Text style={styles.statusHighlight}>Atleta Ativo</Text></Text>
+          <Text style={styles.statusBadgeText}>
+            ⚙️ Status:{' '}
+            <Text style={{ color: statusDisplay.color, fontWeight: 'bold' }}>
+              {statusDisplay.label}
+            </Text>
+          </Text>
           
                     {isOwner && (
             <TouchableOpacity style={styles.editProfileTriggerBtn} onPress={() => setIsEditModalOpen(true)}>
