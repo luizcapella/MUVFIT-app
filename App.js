@@ -142,6 +142,7 @@ export default function App() {
 
   const [viewedUser, setViewedUser] = useState('');
   const [currentScreen, setCurrentScreen] = useState('dashboard');
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [challenges, setChallenges] = useState([]);
   const [memberships, setMemberships] = useState([]);
   const [feedPosts, setFeedPosts] = useState([]);
@@ -923,44 +924,121 @@ export default function App() {
         <Text style={{ color: '#ffffff', fontWeight: 'bold' }}>🏋️ MUVFIT TREINO</Text>
       </TouchableOpacity>
 
-        {/* BARRA DE NAVEGAÇÃO DE ABAS NO RODAPÉ ATUALIZADA (6 BOTÕES) */}
-      <View style={{
-        flexDirection: 'row', height: 65, backgroundColor: '#1e3a8a', 
-        borderTopWidth: 1, borderTopColor: '#3b82f6', alignItems: 'center', justifyContent: 'space-around'
-      }}>
-        <TouchableOpacity style={{ alignItems: 'center', flex: 1, paddingVertical: 10 }} onPress={() => setCurrentScreen('dashboard')}>
-          <Text style={{ fontSize: 16, marginBottom: 2 }}>👤</Text>
-          <Text style={{ color: currentScreen === 'dashboard' ? '#f97316' : '#ffffff', fontSize: 10, fontWeight: 'bold' }}>Atleta</Text>
+        {/* BOTÃO FLUTUANTE DE REGISTRO DE TREINO (mais baixo, sem barra inferior) */}
+      <TouchableOpacity 
+        style={{
+          position: 'absolute', bottom: 20, right: 20, backgroundColor: '#f97316',
+          paddingVertical: 14, paddingHorizontal: 20, borderRadius: 30, elevation: 5, shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 3.84, zIndex: 10
+        }}
+        onPress={() => setIsWorkoutModalOpen(true)}
+      >
+        <Text style={{ color: '#ffffff', fontWeight: 'bold' }}>🏋️ MUVFIT TREINO</Text>
+      </TouchableOpacity>
+
+      {/* ABA / SETA LATERAL PARA ABRIR O MENU (fica sempre visível na esquerda) */}
+      {!isSidebarOpen && (
+        <TouchableOpacity
+          onPress={() => setIsSidebarOpen(true)}
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: '45%',
+            backgroundColor: '#1e3a8a',
+            paddingVertical: 18,
+            paddingLeft: 6,
+            paddingRight: 10,
+            borderTopRightRadius: 12,
+            borderBottomRightRadius: 12,
+            borderWidth: 1,
+            borderLeftWidth: 0,
+            borderColor: '#3b82f6',
+            zIndex: 99990,
+            elevation: 10
+          }}
+        >
+          <Text style={{ color: '#ffffff', fontSize: 16, fontWeight: 'bold' }}>❯</Text>
         </TouchableOpacity>
+      )}
 
-        <TouchableOpacity style={{ alignItems: 'center', flex: 1, paddingVertical: 10 }} onPress={() => setCurrentScreen('ligas')}>
-          <Text style={{ fontSize: 16, marginBottom: 2 }}>🏆</Text>
-          <Text style={{ color: currentScreen === 'ligas' ? '#f97316' : '#ffffff', fontSize: 10, fontWeight: 'bold' }}>Ligas</Text>
-        </TouchableOpacity>
+      {/* MENU LATERAL RETRÁTIL (GAVETA) */}
+      {isSidebarOpen && (
+        <View style={{
+          position: 'absolute',
+          top: 0,
+          bottom: 0,
+          left: 0,
+          right: 0,
+          flexDirection: 'row',
+          zIndex: 99995,
+          elevation: 20
+        }}>
+          {/* Painel azul lateral com os botões */}
+          <View style={{
+            width: 210,
+            backgroundColor: '#1e3a8a',
+            paddingTop: 40,
+            paddingHorizontal: 14,
+            borderRightWidth: 2,
+            borderRightColor: '#3b82f6',
+            shadowColor: '#000',
+            shadowOffset: { width: 4, height: 0 },
+            shadowOpacity: 0.3,
+            shadowRadius: 6
+          }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: '#3b82f6' }}>
+              <Text style={{ color: '#f97316', fontSize: 16, fontWeight: '900' }}>MENU MUVFIT</Text>
+              <TouchableOpacity
+                onPress={() => setIsSidebarOpen(false)}
+                style={{ backgroundColor: '#3b82f6', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 }}
+              >
+                <Text style={{ color: '#ffffff', fontSize: 14, fontWeight: 'bold' }}>❮</Text>
+              </TouchableOpacity>
+            </View>
 
-        <TouchableOpacity style={{ alignItems: 'center', flex: 1, paddingVertical: 10 }} onPress={() => setCurrentScreen('feed')}>
-          <Text style={{ fontSize: 16, marginBottom: 2 }}>🔥</Text>
-          <Text style={{ color: currentScreen === 'feed' ? '#f97316' : '#ffffff', fontSize: 10, fontWeight: 'bold' }}>Feed</Text>
-        </TouchableOpacity>
+            {[
+              { id: 'dashboard', icon: '👤', label: 'Atleta' },
+              { id: 'ligas', icon: '🏆', label: 'Ligas' },
+              { id: 'feed', icon: '🔥', label: 'Feed' },
+              { id: 'ranking', icon: '🏅', label: 'Classificação' },
+              ...(currentUser?.isAdmin ? [{ id: 'admin', icon: '🛡️', label: 'Admin' }] : []),
+              { id: 'config', icon: '⚙️', label: 'Config' }
+            ].map((item) => {
+              const isActive = currentScreen === item.id;
+              return (
+                <TouchableOpacity
+                  key={item.id}
+                  onPress={() => {
+                    setCurrentScreen(item.id);
+                    setIsSidebarOpen(false);
+                  }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    paddingVertical: 14,
+                    paddingHorizontal: 12,
+                    borderRadius: 8,
+                    marginBottom: 8,
+                    backgroundColor: isActive ? '#f97316' : 'transparent'
+                  }}
+                >
+                  <Text style={{ fontSize: 18, marginRight: 12 }}>{item.icon}</Text>
+                  <Text style={{ color: '#ffffff', fontSize: 14, fontWeight: isActive ? 'bold' : '600' }}>
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
 
-        <TouchableOpacity style={{ alignItems: 'center', flex: 1, paddingVertical: 10 }} onPress={() => setCurrentScreen('ranking')}>
-          <Text style={{ fontSize: 16, marginBottom: 2 }}>🏅</Text>
-          <Text style={{ color: currentScreen === 'ranking' ? '#f97316' : '#ffffff', fontSize: 10, fontWeight: 'bold' }}>Classificação</Text>
-        </TouchableOpacity>
-
-        {currentUser?.isAdmin && (
-          <TouchableOpacity style={{ alignItems: 'center', flex: 1, paddingVertical: 10 }} onPress={() => setCurrentScreen('admin')}>
-            <Text style={{ fontSize: 16, marginBottom: 2 }}>🛡️</Text>
-            <Text style={{ color: currentScreen === 'admin' ? '#f97316' : '#ffffff', fontSize: 10, fontWeight: 'bold' }}>Admin</Text>
-          </TouchableOpacity>
-        )}
-
-        <TouchableOpacity style={{ alignItems: 'center', flex: 1, paddingVertical: 10 }} onPress={() => setCurrentScreen('config')}>
-          <Text style={{ fontSize: 16, marginBottom: 2 }}>⚙️</Text>
-          <Text style={{ color: currentScreen === 'config' ? '#f97316' : '#ffffff', fontSize: 10, fontWeight: 'bold' }}>Config</Text>
-        </TouchableOpacity>
-      </View>
-
+          {/* Fundo escuro ao lado: clicar fora também fecha o menu */}
+          <TouchableOpacity
+            style={{ flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.4)' }}
+            activeOpacity={1}
+            onPress={() => setIsSidebarOpen(false)}
+          />
+        </View>
+      )}
 
 
       <WorkoutModal
