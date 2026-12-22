@@ -19,18 +19,43 @@ export default function WorkoutModal({
   photoEvidence,
   setPhotoEvidence,
   onSubmit,
-  submitting
+  submitting,
+  challenges = [],
+  memberships = [],
+  currentUser
 }) {
   const showKmInput = selectedActivity.includes('Corrida') || selectedActivity.includes('Caminhada') || selectedActivity.includes('Bike');
   const [showDatePicker, setShowDatePicker] = useState(false);
-    // 📸 MEMÓRIA LOCAL: ADICIONAIS DA CENTRAL DE EVIDÊNCIAS (FOTO 2 E FOTO 3)
+  // 📸 MEMÓRIA LOCAL: ADICIONAIS DA CENTRAL DE EVIDÊNCIAS (FOTO 2 E FOTO 3)
   const [photoEvidence2, setPhotoEvidence2] = useState(null);
   const [photoEvidence3, setPhotoEvidence3] = useState(null);
-    // ⏱️ MEMÓRIA LOCAL: HORÁRIOS DE INÍCIO E FIM DO TREINO
+  // ⏱️ MEMÓRIA LOCAL: HORÁRIOS DE INÍCIO E FIM DO TREINO
   const [startHour, setStartHour] = useState('08');
   const [startMinute, setStartMinute] = useState('00');
   const [endHour, setEndHour] = useState('09');
   const [endMinute, setEndMinute] = useState('00');
+
+  // 🏆 MULTI-SELEÇÃO DE LIGAS ONDE O USUÁRIO É ATLETA ATIVO
+  const [selectedLeagueIds, setSelectedLeagueIds] = useState([]);
+
+  const activeLeagues = (challenges || []).filter(challenge =>
+    (memberships || []).some(
+      m =>
+        String(m.league_id) === String(challenge.id) &&
+        String(m.user_id) === String(currentUser?.id) &&
+        m.status === 'ATLETA ATIVO'
+    )
+  );
+
+  const handleAddLeague = (leagueId) => {
+    if (!leagueId) return;
+    setSelectedLeagueIds(prev => (prev.includes(leagueId) ? prev : [...prev, leagueId]));
+  };
+
+  const handleRemoveLeague = (leagueId) => {
+    setSelectedLeagueIds(prev => prev.filter(id => id !== leagueId));
+  };
+
   // 🧮 CALCULO AUTOMÁTICO DE TEMPO TOTAL EM MINUTOS
   const calcularTempoTotal = () => {
     const inicioAbsoluto = (parseInt(startHour) * 60) + parseInt(startMinute);
@@ -44,38 +69,105 @@ export default function WorkoutModal({
   const listaHoras = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
   const listaMinutos = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 
+  const handleConfirmSubmit = () => {
+    if (activeLeagues.length > 0 && selectedLeagueIds.length === 0) {
+      alert('Selecione pelo menos uma liga para enviar este treino.');
+      return;
+    }
+    if (onSubmit) {
+      onSubmit(selectedLeagueIds);
+    }
+  };
+
   return (
     <Modal visible={isOpen} animationType="slide" transparent={false}>
       <View style={styles.container}>
         {/* CABEÇALHO DO MODAL */}
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>REGISTRAR TREINO NA LIGA [NOME DA LIGA]</Text>
+          <Text style={styles.headerTitle}>REGISTRAR TREINO</Text>
           <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
             <Text style={styles.closeBtnText}>Fechar ✕</Text>
           </TouchableOpacity>
         </View>
 
         <ScrollView contentContainerStyle={styles.scrollContent}>
-              <RegrasAtivasPapiro selectedActivity={selectedActivity} />
+          <RegrasAtivasPapiro selectedActivity={selectedActivity} />
+
+          {/* 🎯 SELETOR DE LIGAS ATIVAS (MULTI-SELEÇÃO) */}
+          <View style={{ marginBottom: 12, marginTop: 4 }}>
+            <Text style={styles.label}>🏆 Selecione a(s) Liga(s) para enviar este treino:</Text>
+
+            <View style={{ borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 6, backgroundColor: '#FFFFFF', overflow: 'hidden', height: 40, justifyContent: 'center' }}>
+              <select
+                value=""
+                onChange={(e) => handleAddLeague(e.target.value)}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  padding: '0 10px',
+                  border: 'none',
+                  outline: 'none',
+                  fontSize: '13px',
+                  color: '#334155',
+                  backgroundColor: 'transparent',
+                  cursor: 'pointer'
+                }}
+              >
+                <option value="">+ Adicionar liga...</option>
+                {activeLeagues
+                  .filter(l => !selectedLeagueIds.includes(String(l.id)))
+                  .map(league => (
+                    <option key={league.id} value={String(league.id)}>
+                      {league.title || league.name || 'Liga'}
+                    </option>
+                  ))}
+              </select>
+            </View>
+
+            {/* ETIQUETAS (CHIPS) DAS LIGAS SELECIONADAS COM BOTÃO X */}
+            {selectedLeagueIds.length > 0 ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+                {selectedLeagueIds.map(id => {
+                  const leagueObj = activeLeagues.find(l => String(l.id) === String(id));
+                  const label = leagueObj?.title || leagueObj?.name || 'Liga';
+                  return (
+                    <View key={id} style={styles.leagueChip}>
+                      <Text style={styles.leagueChipText}>{label}</Text>
+                      <TouchableOpacity onPress={() => handleRemoveLeague(id)}>
+                        <Text style={styles.leagueChipRemove}>✕</Text>
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : (
+              <Text style={{ fontSize: 12, color: '#EF4444', marginTop: 6 }}>
+                {activeLeagues.length === 0
+                  ? 'Você não está como ATLETA ATIVO em nenhuma liga no momento.'
+                  : 'Selecione pelo menos uma liga acima para enviar o treino.'}
+              </Text>
+            )}
+          </View>
+
           {/* SELETOR DE MODALIDADE */}
           <CustomPicker
             label="💪 Escolha a Atividade:"
             selectedValue={selectedActivity}
             onValueChange={(val) => setSelectedActivity(val)}
             options={[
-          { label: '💪 Musculação', value: '💪 Musculação' },
-          { label: '🏋️ Crossfit / Funcional', value: '🏋️ Crossfit / Funcional' },
-          { label: '🔥 Aeróbico', value: '🔥 Aeróbico' },
-          { label: '🏃 Corrida', value: '🏃 Corrida' },
-          { label: '🚶 Caminhada', value: '🚶 Caminhada' },
-          { label: '🚴 Bike', value: '🚴 Bike' },
-          { label: '🥋 Lutas / Esportes Individuais', value: '🥋 Lutas / Esportes Individuais' },
-          { label: '⚽ Esportes Coletivos', value: '⚽ Esportes Coletivos' },
-          { label: '👣 Passos Diários', value: '👣 Passos Diários' }
+              { label: '💪 Musculação', value: '💪 Musculação' },
+              { label: '🏋️ Crossfit / Funcional', value: '🏋️ Crossfit / Funcional' },
+              { label: '🔥 Aeróbico', value: '🔥 Aeróbico' },
+              { label: '🏃 Corrida', value: '🏃 Corrida' },
+              { label: '🚶 Caminhada', value: '🚶 Caminhada' },
+              { label: '🚴 Bike', value: '🚴 Bike' },
+              { label: '🥋 Lutas / Esportes Individuais', value: '🥋 Lutas / Esportes Individuais' },
+              { label: '⚽ Esportes Coletivos', value: '⚽ Esportes Coletivos' },
+              { label: '👣 Passos Diários', value: '👣 Passos Diários' }
             ]}
           />
 
-                    {/* 📅 SELETOR DE DATA VISUAL NATIVO (CALENDÁRIO CLICÁVEL) */}
+          {/* 📅 SELETOR DE DATA VISUAL NATIVO (CALENDÁRIO CLICÁVEL) */}
           <Text style={styles.label}>📅 Data do Treino (AAAA-MM-DD):</Text>
           <View style={{ marginBottom: 12, height: 40, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 6, backgroundColor: '#FFFFFF', justifyContent: 'center', paddingHorizontal: 8 }}>
             <input
@@ -101,7 +193,7 @@ export default function WorkoutModal({
             />
           </View>
 
-                   {/* ⏱️ BLOCO DE HORÁRIOS E CÁLCULO DE TEMPO (FICA OCULTO EM PASSOS DIÁRIOS) */}
+          {/* ⏱️ BLOCO DE HORÁRIOS E CÁLCULO DE TEMPO (FICA OCULTO EM PASSOS DIÁRIOS) */}
           {!selectedActivity.includes('Passos Diários') && (
             <View style={{ marginBottom: 12, backgroundColor: '#F8FAFC', padding: 10, borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0' }}>
               <Text style={[styles.label, { marginBottom: 8, fontSize: 13 }]}>⏰ Horário de Início e Fim da Atividade:</Text>
@@ -176,7 +268,7 @@ export default function WorkoutModal({
               <Text style={styles.label}>👣 Quantidade de Passos Registrados:</Text>
               <TextInput
                 style={[styles.input, { height: 40, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 6, backgroundColor: '#FFFFFF', paddingHorizontal: 12, fontSize: 13, color: '#334155', marginTop: 4 }]}
-                value={typeof stepsInput !== 'undefined' ? stepsInput : kmInput} // Evita quebra caso a variável mude de nome
+                value={typeof stepsInput !== 'undefined' ? stepsInput : kmInput}
                 onChangeText={typeof setStepsInput !== 'undefined' ? setStepsInput : setKmInput}
                 placeholder="Digite a quantidade total de passos (Ex: 10000)"
                 keyboardType="numeric"
@@ -195,7 +287,7 @@ export default function WorkoutModal({
             numberOfLines={3}
           />
 
-                           {/* 📸 CENTRAL TRIPÉ DE EVIDÊNCIAS FOTOGRÁFICAS (A, B E C) */}
+          {/* 📸 CENTRAL TRIPÉ DE EVIDÊNCIAS FOTOGRÁFICAS (A, B E C) */}
           <Text style={[styles.label, { marginBottom: 8, marginTop: 12 }]}>📸 Comprovantes e Evidências do Treino:</Text>
 
           {/* 🔴 EVIDÊNCIA A: OBRIGATÓRIA */}
@@ -286,7 +378,11 @@ export default function WorkoutModal({
           </View>
 
           {/* BOTÃO FINAL DE SALVAR */}
-          <TouchableOpacity style={styles.submitBtn} onPress={onSubmit} disabled={submitting || !photoEvidence}>
+          <TouchableOpacity
+            style={styles.submitBtn}
+            onPress={handleConfirmSubmit}
+            disabled={submitting || !photoEvidence}
+          >
             {submitting ? (
               <ActivityIndicator color="#ffffff" />
             ) : (
@@ -313,5 +409,24 @@ const styles = StyleSheet.create({
   photoBtnSuccess: { backgroundColor: '#22c55e' },
   photoBtnText: { color: '#ffffff', fontWeight: 'bold', fontSize: 13 },
   submitBtn: { backgroundColor: '#1e3a8a', paddingVertical: 14, borderRadius: 8, alignItems: 'center', marginTop: 12 },
-  submitBtnText: { color: '#ffffff', fontWeight: 'bold', fontSize: 14 }
+  submitBtnText: { color: '#ffffff', fontWeight: 'bold', fontSize: 14 },
+  leagueChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1E3A8A',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 20
+  },
+  leagueChipText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: 'bold',
+    marginRight: 8
+  },
+  leagueChipRemove: {
+    color: '#FCA5A5',
+    fontSize: 13,
+    fontWeight: 'bold'
+  }
 });
