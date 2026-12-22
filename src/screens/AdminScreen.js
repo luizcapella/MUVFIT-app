@@ -8,11 +8,14 @@ import ModalidadeRegrasTempo from '../components/ModalidadeRegrasTempo';
 import ModalidadeRegrasPassos from '../components/ModalidadeRegrasPassos';
 import AdminPontosManuais from '../components/AdminPontosManuais';
 import AdminAprovacaoTreinos from '../components/AdminAprovacaoTreinos';
+import AdminPrivilegiosMembros from '../components/AdminPrivilegiosMembros';
 
 export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetchDataFromSupabase, challenges, currentUser, profilesData, selectedLeagueFilter }) {
 
   // Controle Para a Aba de Aprovação de Treinos
     const [isAdminAprovacaoOpen, setIsAdminAprovacaoOpen] = useState(false);
+  // Controle Para a Aba de Privilégios de Membros
+  const [isPrivilegiosOpen, setIsPrivilegiosOpen] = useState(false);
 
   // 1. ESTADOS PARA CONTROLE VISUAL DA SANFONA E REQUISITOS
   const [isManagementOpen, setIsManagementOpen] = useState(false);
@@ -315,7 +318,7 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
       const { data: reqData } = await supabase
         .from('league_memberships')
         .select('*')
-        .eq('status', 'Aguardando Aprovação do Admin')
+        .in('status', ['MEMBRO PENDENTE', 'Aguardando Aprovação do Admin'])
         .eq('league_id', currentLeagueId);
       if (reqData) setLeagueRequests(reqData);
 
@@ -462,6 +465,22 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
       if (fetchDataFromSupabase) await fetchDataFromSupabase();
     } catch (err) {
       console.log(err);
+    }
+  }
+// 6. PRIVILÉGIOS: TORNAR OU REMOVER ADMINISTRADOR DA LIGA
+  async function handleToggleAdmin(membro) {
+    try {
+      const novoValor = !Boolean(membro.is_admin);
+      const { error } = await supabase
+        .from('league_memberships')
+        .update({ is_admin: novoValor })
+        .eq('id', membro.id);
+
+      if (error) throw error;
+      await loadManagementData();
+      if (fetchDataFromSupabase) await fetchDataFromSupabase();
+    } catch (err) {
+      alert('Erro ao atualizar privilégio: ' + err.message);
     }
   }
   return (
@@ -787,6 +806,32 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
                     atletasAtivos={leagueMembers || []}
                   />
                 </View>
+              )}
+
+{/* 🛡️ 3º NOVA ABA COLAPSÁVEL: PRIVILÉGIOS DE MEMBROS */}
+              <TouchableOpacity
+                onPress={() => setIsPrivilegiosOpen(!isPrivilegiosOpen)}
+                style={styles.accordionHeader}
+              >
+                <Text style={styles.accordionTitle}>🛡️ Privilégios de Membros</Text>
+                <Text style={styles.accordionArrow}>{isPrivilegiosOpen ? '▲' : '▼'}</Text>
+              </TouchableOpacity>
+
+              {isPrivilegiosOpen && (
+                <AdminPrivilegiosMembros
+                  isOpen={isPrivilegiosOpen}
+                  setIsOpen={setIsPrivilegiosOpen}
+                  membros={(leagueMembers || []).map((m) => {
+                    const prof = (profiles || []).find((p) => String(p.id) === String(m.user_id));
+                    return {
+                      ...m,
+                      name: prof?.nickname || prof?.full_name || 'Membro MuvFit',
+                      avatar: prof?.avatar_url || 'https://via.placeholder.com/100'
+                    };
+                  })}
+                  creatorId={currentAdminLeague?.creator_id || currentAdminLeague?.created_by}
+                  onToggleAdmin={handleToggleAdmin}
+                />
               )}
 
         {/* ⚙️ WINDOW MODAL: DEFINIÇÃO DE REGRAS DA LIGA / BASE DA LIGA */}
