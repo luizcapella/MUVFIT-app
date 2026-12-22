@@ -246,12 +246,14 @@ export default function RankingScreen({
         avatar: prof?.avatar_url || 'https://via.placeholder.com/100'
       };
     });
+  const currentLeagueObj = (challenges || []).find(c => String(c.id) === String(currentLeagueId));
+  const currentLeagueName = currentLeagueObj?.title || currentLeagueObj?.name || 'Classificação da Liga';
   return (
     <ScrollView contentContainerStyle={styles.container}>
       {/* CABEÇALHO COMPACTO COM BOTÃO DE STATUS NA PARTE SUPERIOR */}
       <View style={styles.headerRow}>
         <View style={{ flex: 1, paddingRight: 8 }}>
-          <Text style={styles.pageTitle}>🏆 Classificação da Liga</Text>
+          <Text style={styles.pageTitle}>🏆 {currentLeagueName}</Text>
           <Text style={styles.pageSubtitle}>A pontuação é atualizada assim que os treinos são validados.</Text>
         </View>
 
