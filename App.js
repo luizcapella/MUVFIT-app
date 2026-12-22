@@ -682,53 +682,30 @@ export default function App() {
           </TouchableOpacity>
         </View>
 
-             {Array.isArray(challenges) && challenges.length > 0 ? (
-        <>
-          <CustomPicker
-            label="🎯 Selecione o Desafio:"
-            selectedValue={activeChallengeId}
-            onValueChange={(val) => {
-              setActiveChallengeId(val);
-              setGlobalSearchQuery('');
-              setGlobalSearchActive(false);
-            }}
-            options={challenges.map(c => ({
-              label: String(c?.title || c?.name || 'Desafio'),
-              value: String(c?.id || '')
-            }))}
-          />
-
-          {/* 🔍 BARRA FIXA COM JANELA FLUTUANTE DE RESULTADOS SOBREPOSTA (DENTRO DO AZUL) */}
-          <TextInput
-            style={{
-              width: '100%',
-              height: 38,
-              backgroundColor: '#FFFFFF',
-              borderRadius: 8,
-              paddingHorizontal: 12,
-              marginTop: 12,
-              fontSize: 13,
-              color: '#1E293B',
-              borderWidth: 1,
-              borderColor: '#CBD5E1',
-            }}
-            placeholder="🔍 Pesquisar Atletas ou Ligas..."
-            placeholderTextColor="#94a3b8"
-            value={globalSearchQuery}
-            onChangeText={(text) => {
-              setGlobalSearchQuery(text);
-              if (typeof executeGlobalSearch === 'function') {
-                executeGlobalSearch(text, globalSearchFilter);
-              }
-            }}
-          />
-
-        </>
-      ) : (
-        <View style={{ padding: 10, backgroundColor: '#1e40af', borderRadius: 6, marginTop: 8 }}>
-          <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: 'bold' }}>⏳ Carregando desafios disponíveis...</Text>
-        </View>
-      )}
+             {/* 🔍 BARRA FIXA DE PESQUISA GLOBAL (DENTRO DO CABEÇALHO AZUL) */}
+        <TextInput
+          style={{
+            width: '100%',
+            height: 38,
+            backgroundColor: '#FFFFFF',
+            borderRadius: 8,
+            paddingHorizontal: 12,
+            marginTop: 4,
+            fontSize: 13,
+            color: '#1E293B',
+            borderWidth: 1,
+            borderColor: '#CBD5E1',
+          }}
+          placeholder="🔍 Pesquisar Atletas ou Ligas..."
+          placeholderTextColor="#94a3b8"
+          value={globalSearchQuery}
+          onChangeText={(text) => {
+            setGlobalSearchQuery(text);
+            if (typeof executeGlobalSearch === 'function') {
+              executeGlobalSearch(text, globalSearchFilter);
+            }
+          }}
+        />
                         {globalSearchActive && (
             <View style={{
               position: 'fixed',
