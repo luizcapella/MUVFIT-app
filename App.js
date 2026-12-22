@@ -857,6 +857,8 @@ export default function App() {
           <RankingScreen
             memberships={memberships}
             currentUser={currentUser}
+            activeChallengeId={activeChallengeId}
+            challenges={challenges}
             onNavigateToProfile={(targetUserId) => {
               setSelectedProfileId(targetUserId);
               setCurrentScreen("atleta");
