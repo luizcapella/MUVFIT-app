@@ -3,106 +3,119 @@ import React from 'react';
 import { View, Text, StyleSheet, ScrollView, Image, TouchableOpacity } from 'react-native';
 import { supabase } from '../../supabaseClient';
 
-export default function RankingScreen({ memberships, currentUser, onNavigateToProfile }) {
-    const [profiles, setProfiles] = React.useState([]);
+export default function RankingScreen({
+  memberships,
+  currentUser,
+  onNavigateToProfile,
+  activeChallengeId,
+  challenges
+}) {
+  const [profiles, setProfiles] = React.useState([]);
   const [userMembership, setUserMembership] = React.useState(null);
-  const [challengeApplication, setChallengeApplication] = React.useState(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
-  const [leagueStatus, setLeagueStatus] = React.useState('ABERTO');
+  const [leagueStatus, setLeagueStatus] = React.useState('Aberto');
+
+  const currentLeagueId = activeChallengeId || challenges?.[0]?.id || null;
 
   React.useEffect(() => {
-    if (currentUser?.id) {
+    if (currentUser?.id && currentLeagueId) {
       loadUserStatus();
     }
-  }, [currentUser]);
+  }, [currentUser?.id, currentLeagueId, challenges]);
 
   async function loadUserStatus() {
+    if (!currentUser?.id || !currentLeagueId) return;
     try {
-      // 1. Busca a inscrição do usuário na liga atual
+      // 1. Busca a inscrição do usuário especificamente na liga selecionada
       const { data: memData } = await supabase
         .from('league_memberships')
         .select('*')
         .eq('user_id', currentUser.id)
-        .maybeSingle();
-      
-      setUserMembership(memData);
-
-      // 2. Busca solicitações de desafio feitas por este usuário
-      const { data: chalData } = await supabase
-        .from('challenge_applications')
-        .select('*')
-        .eq('user_id', currentUser.id)
+        .eq('league_id', currentLeagueId)
         .maybeSingle();
 
-      setChallengeApplication(chalData);
+      setUserMembership(memData || null);
 
-      // 3. Descobre o status atual de inscrições da liga (ABERTO/FECHADO)
-      if (memData?.league_id) {
-        const { data: ligData } = await supabase
-          .from('challenges_v2')
-          .select('status_inscription')
-          .eq('id', memData.league_id)
-          .maybeSingle();
-        
-        if (ligData?.status_inscription) {
-          setLeagueStatus(ligData.status_inscription);
-        }
+      // 2. Busca o status atual de inscrições da liga (Aberto/Fechado)
+      const { data: ligData } = await supabase
+        .from('challenges_v2')
+        .select('status_inscription')
+        .eq('id', currentLeagueId)
+        .maybeSingle();
+
+      if (ligData?.status_inscription) {
+        setLeagueStatus(ligData.status_inscription);
+      } else {
+        setLeagueStatus('Aberto');
       }
     } catch (err) {
       console.log('Erro ao carregar status do usuário no ranking:', err);
     }
   }
-  // Função para o usuário solicitar entrada na Liga (Telespectador)
-  async function handleJoinLeague() {
-    if (isSubmitting || !currentUser?.id) return;
-    setIsSubmitting(true);
-    try {
-      // Cria a linha na tabela de membros com o status inicial pendente
-      const { error } = await supabase
-        .from('league_memberships')
-        .insert([{ 
-          user_id: currentUser.id, 
-          status: 'Aguardando Aprovação do Admin' 
-        }]);
 
-      if (error) throw error;
-      alert('Solicitação enviada com sucesso! Aguarde a liberação do Administrador. 📩');
-      await loadUserStatus();
-    } catch (err) {
-      alert('Erro ao solicitar entrada na liga: ' + err.message);
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  // Função para o membro solicitar tornar-se Atleta no Desafio
+  // Solicitar entrada como Atleta Ativo no Desafio da Liga
   async function handleJoinChallenge() {
-    if (isSubmitting || !currentUser?.id || !userMembership?.league_id) return;
+    if (isSubmitting || !currentUser?.id || !currentLeagueId) return;
     setIsSubmitting(true);
     try {
-      // 1. Cria a solicitação pendente na tabela de desafios
+      // 1. Cria a solicitação pendente para o Admin aprovar
       const { error: chalError } = await supabase
         .from('challenge_applications')
         .insert([{
           user_id: currentUser.id,
-          league_id: userMembership.league_id,
+          league_id: currentLeagueId,
           status: 'Pendente'
         }]);
 
       if (chalError) throw chalError;
 
-      // 2. Atualiza imediatamente o status dele na liga para ATLETA PENDENTE
-      const { error: memError } = await supabase
-        .from('league_memberships')
-        .update({ status: 'ATLETA PENDENTE' })
-        .eq('user_id', currentUser.id);
+      // 2. Atualiza o status na liga para ATLETA PENDENTE
+      if (userMembership?.id) {
+        const { error: memError } = await supabase
+          .from('league_memberships')
+          .update({ status: 'ATLETA PENDENTE' })
+          .eq('id', userMembership.id);
+        if (memError) throw memError;
+      }
 
-      if (memError) throw memError;
-
-      alert('Inscrição no desafio enviada! Seu status mudou para ATLETA PENDENTE. ⚡');
+      alert('Solicitação enviada! Aguarde a aprovação do administrador.');
       await loadUserStatus();
     } catch (err) {
-      alert('Erro ao se inscrever no desafio: ' + err.message);
+      alert('Erro ao solicitar entrada no desafio: ' + err.message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  // Sair do Desafio e voltar a ser apenas Telespectador na Liga
+  async function handleBecomeSpectator() {
+    if (isSubmitting || !currentUser?.id || !currentLeagueId) return;
+    const confirmar = typeof window !== 'undefined'
+      ? window.confirm('Deseja sair do desafio e voltar a ser apenas Telespectador nesta liga?')
+      : true;
+    if (!confirmar) return;
+
+    setIsSubmitting(true);
+    try {
+      if (userMembership?.id) {
+        const { error: memError } = await supabase
+          .from('league_memberships')
+          .update({ status: 'TELESPECTADOR' })
+          .eq('id', userMembership.id);
+        if (memError) throw memError;
+      }
+
+      // Remove qualquer inscrição pendente/aceita antiga na tabela challenge_applications desta liga
+      await supabase
+        .from('challenge_applications')
+        .delete()
+        .eq('user_id', currentUser.id)
+        .eq('league_id', currentLeagueId);
+
+      alert('Você agora é um Telespectador nesta liga.');
+      await loadUserStatus();
+    } catch (err) {
+      alert('Erro ao voltar para Telespectador: ' + err.message);
     } finally {
       setIsSubmitting(false);
     }
@@ -120,86 +133,74 @@ export default function RankingScreen({ memberships, currentUser, onNavigateToPr
     loadProfiles();
   }, []);
 
+  const isLeagueClosed = String(leagueStatus || '').toUpperCase() === 'FECHADO';
+
   // Ordena os atletas por pontos no ranking (do maior para o menor)
-  const sortedRanking = [...memberships].sort((a, b) => {
+  const sortedRanking = [...(memberships || [])].sort((a, b) => {
     const ptsA = a.ranking_points || 0;
     const ptsB = b.ranking_points || 0;
     return ptsB - ptsA;
   });
 
-  // Define os emojis de pódio para os 3 primeiros colocados
   const podiumEmojis = ['🥇', '🥈', '🥉'];
 
-         return (
+  return (
     <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.pageTitle}>🏆 Classificação da Liga</Text>
-      <Text style={styles.pageSubtitle}>A pontuação é atualizada assim que os treinos são validados.</Text>
-    
-          {/* 🚀 BLOCO DE BOTÕES INTELIGENTES DINÂMICOS (5 REGRAS DE OURO) */}
-      <View style={styles.actionHeaderContainer}>
-        {!userMembership ? (
-          /* REGRA 1: Usuário Não Membro da Liga */
-          <TouchableOpacity 
-            style={[styles.smartBtn, styles.btnJoinLeague]} 
-            onPress={handleJoinLeague}
-            disabled={isSubmitting}
-          >
-            <Text style={styles.smartBtnText}>
-              {isSubmitting ? 'Enviando...' : '📩 Tornar-se Membro da Liga'}
-            </Text>
-          </TouchableOpacity>
-        ) : userMembership.status === 'Aguardando Aprovação do Admin' ? (
-          /* REGRA 1 (Continuação): Aguardando aprovação como Membro */
-          <View style={[styles.smartBtn, styles.btnPending]} disabled={true}>
-            <Text style={styles.smartBtnText}>⏳ Aguardando Liberação do Administrador</Text>
-          </View>
-        ) : userMembership.status === 'TELESPECTADOR' ? (
-          leagueStatus === 'FECHADO' ? (
-            /* REGRA 5: Membro Telespectador, mas inscrições do desafio Encerradas */
-            <View style={[styles.smartBtn, styles.btnClosed]} disabled={true}>
-              <Text style={styles.smartBtnText}>🔒 Inscrições Encerradas</Text>
+      {/* CABEÇALHO COMPACTO COM BOTÃO DE STATUS NA PARTE SUPERIOR */}
+      <View style={styles.headerRow}>
+        <View style={{ flex: 1, paddingRight: 8 }}>
+          <Text style={styles.pageTitle}>🏆 Classificação da Liga</Text>
+          <Text style={styles.pageSubtitle}>A pontuação é atualizada assim que os treinos são validados.</Text>
+        </View>
+
+        {/* BOTÃO MENOR, INTELIGENTE E ALINHADO NO TOPO */}
+        <View style={styles.actionHeaderContainer}>
+          {!userMembership || userMembership.status === 'TELESPECTADOR' ? (
+            isLeagueClosed ? (
+              <View style={[styles.smartBtn, styles.btnGray]}>
+                <Text style={styles.smartBtnText}>Inscrições Encerradas</Text>
+              </View>
+            ) : (
+              <TouchableOpacity
+                style={[styles.smartBtn, styles.btnJoinChallenge]}
+                onPress={handleJoinChallenge}
+                disabled={isSubmitting || !userMembership}
+              >
+                <Text style={styles.smartBtnText}>
+                  {isSubmitting ? 'Enviando...' : '⚡ Tornar-se Atleta Ativo'}
+                </Text>
+              </TouchableOpacity>
+            )
+          ) : userMembership.status === 'ATLETA PENDENTE' ? (
+            <View style={[styles.smartBtn, styles.btnGray]}>
+              <Text style={styles.smartBtnText}>Pendente de Aprovação</Text>
             </View>
-          ) : (
-            /* REGRA 1 e 3: Membro Telespectador com desafio aberto */
-            <TouchableOpacity 
-              style={[styles.smartBtn, styles.btnJoinChallenge]} 
-              onPress={handleJoinChallenge}
+          ) : userMembership.status === 'ATLETA ATIVO' ? (
+            <TouchableOpacity
+              style={[styles.smartBtn, styles.btnSpectator]}
+              onPress={handleBecomeSpectator}
               disabled={isSubmitting}
             >
               <Text style={styles.smartBtnText}>
-                {isSubmitting ? 'Enviando...' : '⚡ Tornar-se Atleta do Desafio'}
+                {isSubmitting ? 'Aguarde...' : 'Tornar-se Telespectador'}
               </Text>
             </TouchableOpacity>
-          )
-        ) : userMembership.status === 'ATLETA PENDENTE' ? (
-          /* REGRA 3 (Continuação): Aguardando aprovação como Atleta */
-          <View style={[styles.smartBtn, styles.btnPending]} disabled={true}>
-            <Text style={styles.smartBtnText}>⏳ Aguardando Aprovação do Administrador</Text>
-          </View>
-        ) : userMembership.status === 'ATLETA ATIVO' ? (
-          /* REGRA 3 e Otimização futura: Atleta ativo participando do Ranking */
-          <View style={[styles.smartBtn, styles.btnActive]} disabled={true}>
-            <Text style={styles.smartBtnText}>🔥 Atleta Ativo no Desafio</Text>
-          </View>
-        ) : null}
+          ) : null}
+        </View>
       </View>
-
 
       {sortedRanking.length === 0 ? (
         <Text style={styles.emptyText}>Nenhum participante pontuou neste desafio ainda.</Text>
       ) : (
         <View style={styles.rankingList}>
           {sortedRanking.map((member, index) => {
-                        const isPodium = index < 3;
+            const isPodium = index < 3;
             const isMe = member.user_id === currentUser?.id;
-            
-            // Encontra o perfil real deste atleta para puxar foto e apelido atualizados
             const realProf = profiles?.find(p => p.id === member.user_id);
 
             return (
-
-              <View 
-                key={member.id || index} 
+              <View
+                key={member.id || index}
                 style={[
                   styles.rankCard,
                   isMe && styles.rankCardMe,
@@ -214,15 +215,14 @@ export default function RankingScreen({ memberships, currentUser, onNavigateToPr
                 </View>
 
                 {/* 2. FOTO DO PERFIL */}
-                <Image 
-                 source={{ uri: realProf?.avatar_url || 'https://placeholder.com' }}
-                  style={styles.userAvatar} 
+                <Image
+                  source={{ uri: realProf?.avatar_url || 'https://placeholder.com' }}
+                  style={styles.userAvatar}
                 />
 
                 {/* 3. APELIDO CLICÁVEL + MEDALHAS */}
                 <View style={styles.infoBox}>
-                  {/* Apelido como Link que envia o ID do atleta para abrir a Central do Atleta */}
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     onPress={() => onNavigateToProfile && onNavigateToProfile(member.user_id)}
                     activeOpacity={0.7}
                   >
@@ -231,7 +231,6 @@ export default function RankingScreen({ memberships, currentUser, onNavigateToPr
                     </Text>
                   </TouchableOpacity>
 
-                  {/* Bloco de Medalhas mantido e associado à liga em questão */}
                   <Text style={styles.userMedals}>
                     🥇 {member.gold_medals || 0}   🥈 {member.silver_medals || 0}   🥉 {member.bronze_medals || 0}
                   </Text>
@@ -252,9 +251,17 @@ export default function RankingScreen({ memberships, currentUser, onNavigateToPr
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, backgroundColor: '#f8fafc' },
-  pageTitle: { fontSize: 18, fontWeight: 'bold', color: '#1e3a8a', marginBottom: 4 },
-  pageSubtitle: { fontSize: 12, color: '#64748b', marginBottom: 16 },
+  container: { padding: 16, backgroundColor: '#f8fafc', paddingBottom: 100 },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    marginBottom: 16,
+    gap: 8
+  },
+  pageTitle: { fontSize: 18, fontWeight: 'bold', color: '#1e3a8a', marginBottom: 2 },
+  pageSubtitle: { fontSize: 12, color: '#64748b' },
   rankingList: { width: '100%' },
   rankCard: { flexDirection: 'row', backgroundColor: '#FFFFFF', padding: 12, borderRadius: 12, marginBottom: 10, alignItems: 'center', borderWidth: 1, borderColor: '#e2e8f0' },
   rankCardMe: { backgroundColor: '#fef08a', borderColor: '#facc15' },
@@ -271,13 +278,21 @@ const styles = StyleSheet.create({
   pointsValue: { fontSize: 16, fontWeight: 'bold', color: '#1e3a8a' },
   pointsLabel: { fontSize: 10, color: '#64748b', fontWeight: 'bold' },
   emptyText: { fontSize: 13, color: '#64748b', fontStyle: 'italic', textAlign: 'center', marginTop: 20 },
-  actionHeaderContainer: { width: '100%', marginBottom: 16 },
-  smartBtn: { width: '100%', paddingVertical: 12, borderRadius: 10, justifyContent: 'center', alignItems: 'center', elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.2, shadowRadius: 1.41 },
-  smartBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: 'bold', letterSpacing: 0.5 },
-  btnJoinLeague: { backgroundColor: '#1E3A8A' },
+  actionHeaderContainer: { alignSelf: 'flex-start' },
+  smartBtn: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 1.41
+  },
+  smartBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: 'bold' },
   btnJoinChallenge: { backgroundColor: '#F97316' },
-  btnPending: { backgroundColor: '#64748B' },
-  btnActive: { backgroundColor: '#22C55E' },
-  btnClosed: { backgroundColor: '#94A3B8' }
+  btnSpectator: { backgroundColor: '#1E3A8A' },
+  btnGray: { backgroundColor: '#94A3B8' }
 });
-
