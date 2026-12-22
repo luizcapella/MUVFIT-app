@@ -912,18 +912,6 @@ export default function App() {
         />
       )}
 
-      {/* BOTÃO FLUTUANTE DE REGISTRO DE TREINO */}
-      <TouchableOpacity 
-        style={{
-          position: 'absolute', bottom: 85, right: 20, backgroundColor: '#f97316',
-          paddingVertical: 14, paddingHorizontal: 20, borderRadius: 30, elevation: 5, shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 3.84, zIndex: 10
-        }}
-        onPress={() => setIsWorkoutModalOpen(true)}
-      >
-        <Text style={{ color: '#ffffff', fontWeight: 'bold' }}>🏋️ MUVFIT TREINO</Text>
-      </TouchableOpacity>
-
         {/* BOTÃO FLUTUANTE DE REGISTRO DE TREINO (mais baixo, sem barra inferior) */}
       <TouchableOpacity 
         style={{
