@@ -189,13 +189,27 @@ export default function App() {
     // Formata o período de "2026-10" para "Out/2026" de forma amigável para o gráfico
     const dateParts = (selectedWeightPeriod || new Date().toISOString().substring(0, 7)).split('-');
     const monthsArr = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-    const formattedPeriod = `${monthsArr[parseInt(dateParts[1]) - 1]}/${dateParts[0]}`;
+    const formattedPeriod = `${monthsArr[parseInt(dateParts[1], 10) - 1]}/${dateParts[0]}`;
+
+    // 🔒 Trava de 1 registro por mês
+    const jaExisteNoMes = (weightHistoryList || []).some(
+      (item) => String(item.period || '').trim().toLowerCase() === formattedPeriod.toLowerCase()
+    );
+    if (jaExisteNoMes) {
+      alert(`Já existe um peso registrado para ${formattedPeriod}. Apague o registro desse mês (marque "Habilitar Excluir Peso" e clique no "-" do ponto no gráfico) antes de adicionar um novo.`);
+      return;
+    }
+
+    const metaVal =
+      weightMetaInput && String(weightMetaInput).trim() !== ''
+        ? parseFloat(String(weightMetaInput).replace(',', '.'))
+        : null;
 
     const novoItem = {
       id: `w_${Date.now()}`,
       weight: weightNum,
       period: formattedPeriod,
-      meta: weightMetaInput && weightMetaInput.trim() ? parseFloat(weightMetaInput) : null
+      meta: !isNaN(metaVal) ? metaVal : null,
     };
 
     // Une o novo registro ao histórico que já existia na memória
@@ -211,6 +225,9 @@ export default function App() {
       if (error) throw error;
 
       setWeightHistoryList(historicoAtualizado);
+      if (metaVal !== null && !isNaN(metaVal)) {
+        setWeightMetaInput(String(metaVal));
+      }
       setNewWeightValueInput('');
       alert('Evolução de peso registrada com sucesso na sua Central do Atleta!');
     } catch (err) {
@@ -1145,43 +1162,43 @@ export default function App() {
                         </View>
                       </View>
 
-                      <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-end', marginBottom: 8 }}>
-                        {/* Bloco Meta */}
-                        <View style={{ flex: 1 }}>
-                          <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#475569', marginBottom: 4 }}>Meta de Peso (kg)</Text>
-                          <TextInput
-                            style={{ height: 42, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, paddingHorizontal: 12, fontSize: 14, color: '#1E293B', backgroundColor: '#F8FAFC' }}
-                            placeholder="Definir meta"
-                            placeholderTextColor="#94a3b8"
-                            keyboardType="numeric"
-                            value={weightMetaInput || ''}
-                            onChangeText={(val) => setWeightMetaInput(val.replace(',', '.'))}
-                          />
-                        </View>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end', marginBottom: 8 }}>
+                  {/* Bloco Meta */}
+                  <View style={{ flex: 1, minWidth: 160 }}>
+                    <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#475569', marginBottom: 4 }}>Meta de Peso (kg)</Text>
+                    <TextInput
+                      style={{ height: 42, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, paddingHorizontal: 12, fontSize: 14, backgroundColor: '#FFFFFF' }}
+                      placeholder="Definir meta"
+                      placeholderTextColor="#94a3b8"
+                      keyboardType="numeric"
+                      value={weightMetaInput || ''}
+                      onChangeText={(val) => setWeightMetaInput(val.replace(',', '.'))}
+                    />
+                  </View>
 
-                        {/* Botão Registrar */}
-                        <TouchableOpacity
-                          style={{ backgroundColor: '#10B981', height: 42, paddingHorizontal: 16, borderRadius: 8, justifyContent: 'center', alignItems: 'center' }}
-                          onPress={() => {
-                            if (typeof handleRegisterWeight === 'function') {
-                              handleRegisterWeight();
-                            }
-                          }}
-                        >
-                          <Text style={{ color: '#FFFFFF', fontWeight: 'bold', fontSize: 14 }}>💾 Registrar Peso</Text>
-                        </TouchableOpacity>
-                                {/* 🛠️ CONTROLES DE EXCLUSÃO MINIMALISTA */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12, marginBottom: 16, paddingHorizontal: 4 }}>
-        <TouchableOpacity 
-          onPress={() => setIsWeightDeleteMode(!isWeightDeleteMode)}
-          style={{ width: 18, height: 18, borderWidth: 1.5, borderColor: '#1E3A8A', borderRadius: 4, justifyContent: 'center', alignItems: 'center', backgroundColor: isWeightDeleteMode ? '#1E3A8A' : 'transparent' }}
-        >
-          {isWeightDeleteMode && <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: 'bold' }}>✓</Text>}
-        </TouchableOpacity>
-        <Text style={{ fontSize: 13, color: '#1E3A8A', marginLeft: 8, fontWeight: '500' }}>Habilitar Excluir Peso</Text>
-      </View>
-      )}
-                      </View>
+                  {/* Botão Registrar */}
+                  <TouchableOpacity
+                    style={{ backgroundColor: '#10B981', height: 42, paddingHorizontal: 16, borderRadius: 8, justifyContent: 'center', alignItems: 'center' }}
+                    onPress={() => {
+                      if (typeof handleRegisterWeight === 'function') {
+                        handleRegisterWeight();
+                      }
+                    }}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontWeight: 'bold', fontSize: 14 }}>💾 Registrar Peso</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* CONTROLES DE EXCLUSÃO MINIMALISTA */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8, marginBottom: 16, paddingHorizontal: 4 }}>
+                  <TouchableOpacity
+                    onPress={() => setIsWeightDeleteMode(!isWeightDeleteMode)}
+                    style={{ width: 18, height: 18, borderWidth: 1.5, borderColor: '#1E3A8A', borderRadius: 4, justifyContent: 'center', alignItems: 'center', backgroundColor: isWeightDeleteMode ? '#1E3A8A' : 'transparent' }}
+                  >
+                    {isWeightDeleteMode && <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: 'bold' }}>✓</Text>}
+                  </TouchableOpacity>
+                  <Text style={{ fontSize: 13, color: '#1E3A8A', marginLeft: 8, fontWeight: '500' }}>Habilitar Excluir Peso</Text>
+                </View>
                     </View>
                   ) : (
                     /* Exibição modo leitura para Visitantes */
