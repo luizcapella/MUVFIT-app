@@ -12,8 +12,7 @@ export default function TempoAtividadeGrafico({
 }) {
   const dataAtual = new Date();
   const anoAtual = dataAtual.getFullYear();
-  const [carregando, setCarregando] = useState(false);
-  const [ligasUsuario, setLigasUsuario] = useState([]);
+
   const [tipoFiltroAtivo, setTipoFiltroAtivo] = useState('meses');
   const [ligaSelecionada, setLigaSelecionada] = useState('all');
 
@@ -24,6 +23,7 @@ export default function TempoAtividadeGrafico({
   const [temporadaSelecionada, setTemporadaSelecionada] = useState('atual');
   const [treinosCarregados, setTreinosCarregados] = useState([]);
   const [carregando, setCarregando] = useState(false);
+  const [ligasUsuario, setLigasUsuario] = useState([]);
 
   const totalTemporadasRegistradas = temporadasLiga.length > 0 ? temporadasLiga.length : 3;
 
@@ -60,7 +60,8 @@ export default function TempoAtividadeGrafico({
 
     buscarTreinos();
   }, [isOpen, userId]);
-// Busca as ligas em que o atleta participa (league_memberships + challenges)
+
+  // Busca as ligas em que o atleta participa (league_memberships + challenges)
   useEffect(() => {
     if (!isOpen) return;
 
@@ -98,7 +99,7 @@ export default function TempoAtividadeGrafico({
 
     carregarLigasDoUsuario();
   }, [isOpen, userId, challenges]);
-  
+
   useEffect(() => {
     if (tipoFiltroAtivo === 'temporada') {
       if (temporadaSelecionada === 'atual') {
@@ -282,34 +283,4 @@ export default function TempoAtividadeGrafico({
             <ScrollView horizontal={true} showsHorizontalScrollIndicator={false}>
               <View style={{ minWidth: 340, height: 130, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', borderBottomWidth: 2, borderBottomColor: '#CBD5E1', paddingBottom: 2, marginBottom: 6, gap: 6 }}>
                 {barrasGrafico.map((barra, idx) => {
-                  const alturaPercentual = (barra.minutos / maiorMinutoDaLista) * 80;
-                  return (
-                    <View key={`t-bar-${idx}`} style={{ alignItems: 'center', minWidth: exibirPorMes ? 32 : 60, height: '100%', justifyContent: 'flex-end' }}>
-                      {barra.minutos > 0 && (
-                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#1E3A8A', marginBottom: 2 }}>
-                          {barra.minutos}
-                        </Text>
-                      )}
-                      <View
-                        style={{
-                          width: exibirPorMes ? 20 : 38,
-                          height: `${barra.minutos > 0 ? Math.max(alturaPercentual, 6) : 4}%`,
-                          backgroundColor: barra.minutos > 0 ? barra.cor : '#E2E8F0',
-                          borderRadius: 4
-                        }}
-                      />
-                      <Text style={{ fontSize: 10, color: '#64748B', fontWeight: '700', marginTop: 4 }}>
-                        {barra.label}
-                      </Text>
-                    </View>
-                  );
-                })}
-              </View>
-            </ScrollView>
-          </ScrollView>
-
-        </View>
-      </View>
-    </Modal>
-  );
-}
+                  const alturaPercentual = (barra.minutos / maiorMinutoDaLista) *
