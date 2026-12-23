@@ -23,7 +23,16 @@ export default function RankingScreen({
 const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
   const [selectedSeasonKey, setSelectedSeasonKey] = React.useState('current');
   const currentLeagueObj = (challenges || []).find(c => String(c.id) === String(currentLeagueId));
-  const currentLeaguePeriod = String(currentLeagueObj?.rules?.base?.periodo || 'mensal').toLowerCase();
+  const rawPeriod =
+    currentLeagueObj?.rules?.base?.periodo ||
+    currentLeagueObj?.rules?.base?.period ||
+    currentLeagueObj?.rules?.base?.duration ||
+    currentLeagueObj?.rules?.base?.duracao ||
+    currentLeagueObj?.rules?.periodo ||
+    currentLeagueObj?.period ||
+    currentLeagueObj?.duration ||
+    'mensal';
+  const currentLeaguePeriod = String(rawPeriod).toLowerCase();
 
   // Gera APENAS a temporada atual + anteriores já encerradas (NUNCA futuras)
   const buildSeasonOptions = React.useCallback((period, workoutsList, createdAtStr) => {
@@ -34,19 +43,24 @@ const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
       const rm = refDate.getMonth();
       const rd = refDate.getDate();
 
-      if (period === 'semanal') {
+      if (period.includes('seman')) {
         const dow = refDate.getDay(); // 0 = Domingo, 6 = Sábado
         const start = new Date(ry, rm, rd - dow, 0, 0, 0, 0);
         const end = new Date(ry, rm, rd + (6 - dow), 23, 59, 59, 999);
+        const monthShort = start
+          .toLocaleString('pt-BR', { month: 'short' })
+          .replace('.', '');
+        const monthCap = monthShort.charAt(0).toUpperCase() + monthShort.slice(1);
+        const weekOfMonth = Math.ceil(start.getDate() / 7);
         const key = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
-        const label = `Semana ${start.toLocaleDateString('pt-BR')} a ${end.toLocaleDateString('pt-BR')}`;
+        const label = `${monthCap}/${start.getFullYear()} - Semana ${weekOfMonth}`;
         return { key, start, end, label };
       }
 
-      if (period === 'anual') {
+      if (period.includes('anu')) {
         const start = new Date(ry, 0, 1, 0, 0, 0, 0);
         const end = new Date(ry, 11, 31, 23, 59, 59, 999);
-        return { key: `${ry}`, start, end, label: `Temporada ${ry}` };
+        return { key: `${ry}`, start, end, label: `${ry}` };
       }
 
       // mensal (padrão)
@@ -73,8 +87,8 @@ const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
     let cursor = new Date(current.start);
     let safety = 0;
     while (safety < 24) {
-      if (period === 'semanal') cursor.setDate(cursor.getDate() - 7);
-      else if (period === 'anual') cursor.setFullYear(cursor.getFullYear() - 1);
+      if (period.includes('seman')) cursor.setDate(cursor.getDate() - 7);
+      else if (period.includes('anu')) cursor.setFullYear(cursor.getFullYear() - 1);
       else cursor.setMonth(cursor.getMonth() - 1);
 
       const range = makeRange(cursor);
