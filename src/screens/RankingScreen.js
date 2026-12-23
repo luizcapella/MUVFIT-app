@@ -4,6 +4,24 @@ import { View, Text, StyleSheet, ScrollView, Image, TouchableOpacity } from 'rea
 import { supabase } from '../../supabaseClient';
 import CustomPicker from '../components/CustomPicker';
 
+function getEffectiveInscriptionStatus(liga) {
+  const manual = String(liga?.status_inscription || '').trim().toLowerCase();
+  if (manual === 'aberto') return 'Aberto';
+  if (manual === 'fechado') return 'Fechado';
+
+  const duration = String(liga?.rules?.base?.leagueDuration || 'MENSAL').toUpperCase();
+  const now = new Date();
+
+  if (duration.includes('SEMAN')) {
+    const dow = now.getDay(); // 0 = Domingo, 1 = Segunda, 2 = Terça
+    return dow <= 2 ? 'Aberto' : 'Fechado';
+  }
+  if (duration.includes('ANU')) {
+    return now.getMonth() === 0 ? 'Aberto' : 'Fechado'; // Janeiro
+  }
+  // Mensal (padrão): dias 1 a 5
+  return now.getDate() <= 5 ? 'Aberto' : 'Fechado';
+}
 export default function RankingScreen({
   memberships,
   currentUser,
@@ -155,23 +173,19 @@ const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
       }
       setUserMembership(memData || null);
 
-      // 2. Busca o status atual de inscrições da liga (Aberto/Fechado)
+     // 2. Busca o status atual de inscrições e regras da liga (Aberto/Fechado)
       const { data: ligData } = await supabase
         .from('challenges_v2')
-        .select('status_inscription')
+        .select('status_inscription, rules')
         .eq('id', currentLeagueId)
         .maybeSingle();
 
-      if (ligData?.status_inscription) {
-        setLeagueStatus(ligData.status_inscription);
-      } else {
-        setLeagueStatus('Aberto');
-      }
-    } catch (err) {
+      setLeagueStatus(getEffectiveInscriptionStatus(ligData));
+} catch (err) {
       console.log('Erro ao carregar status do usuário no ranking:', err);
     }
   }
-
+      
   // Solicitar entrada como Atleta Ativo no Desafio da Liga
   async function handleJoinChallenge() {
     if (isSubmitting || !currentUser?.id || !currentLeagueId) return;
