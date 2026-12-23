@@ -1,9 +1,47 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, TextInput, ScrollView } from 'react-native';
 
-export default function AthleteGoals({ isOpen, setIsOpen }) {
+const STORAGE_KEY = 'muvfit_athlete_goals_v1';
+
+export default function AthleteGoals({ isOpen, setIsOpen, userId }) {
+  const storageKey = userId ? `${STORAGE_KEY}_${userId}` : STORAGE_KEY;
+
   const [novaMetaTexto, setNovaMetaTexto] = useState('');
-  const [listaMetas, setListaMetas] = useState([]);
+  const [listaMetas, setListaMetas] = useState(() => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const saved = window.localStorage.getItem(storageKey);
+        return saved ? JSON.parse(saved) : [];
+      }
+    } catch (e) {
+      // ignora erro de leitura
+    }
+    return [];
+  });
+
+  // Recarrega se o userId mudar
+  useEffect(() => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const saved = window.localStorage.getItem(storageKey);
+        setListaMetas(saved ? JSON.parse(saved) : []);
+      }
+    } catch (e) {
+      // ignora erro de leitura
+    }
+  }, [storageKey]);
+
+  // Salva automaticamente sempre que a lista mudar
+  const salvarMetas = (novaLista) => {
+    setListaMetas(novaLista);
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(storageKey, JSON.stringify(novaLista));
+      }
+    } catch (e) {
+      // ignora erro de gravação
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -12,23 +50,25 @@ export default function AthleteGoals({ isOpen, setIsOpen }) {
     if (!novaMetaTexto.trim()) return;
     const novaMeta = {
       id: Date.now().toString(),
-      texto: novaMetaTexto,
+      texto: novaMetaTexto.trim(),
       concluida: false
     };
-    setListaMetas([...listaMetas, novaMeta]);
+    salvarMetas([...listaMetas, novaMeta]);
     setNovaMetaTexto('');
   };
 
   // Função para alternar o status da checkbox (concluída ou não)
   const handleAlternarConclusao = (id) => {
-    setListaMetas(listaMetas.map(meta => 
+    const atualizada = listaMetas.map(meta =>
       meta.id === id ? { ...meta, concluida: !meta.concluida } : meta
-    ));
+    );
+    salvarMetas(atualizada);
   };
 
   // Função para excluir uma meta da lista (Item 4)
   const handleExcluirMeta = (id) => {
-    setListaMetas(listaMetas.filter(meta => meta.id !== id));
+    const filtrada = listaMetas.filter(meta => meta.id !== id);
+    salvarMetas(filtrada);
   };
 
   return (
@@ -53,6 +93,7 @@ export default function AthleteGoals({ isOpen, setIsOpen }) {
           <TextInput
             value={novaMetaTexto}
             onChangeText={(texto) => setNovaMetaTexto(texto)}
+            onSubmitEditing={handleAdicionarMeta}
             placeholder="Escreva uma meta pessoal... (Ex: Correr 10km)"
             style={{ flex: 1, height: 38, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 6, paddingHorizontal: 12, fontSize: 13, color: '#334155', backgroundColor: '#FFFFFF' }}
           />
