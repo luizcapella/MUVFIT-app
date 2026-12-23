@@ -20,7 +20,84 @@ export default function RankingScreen({
   const [hallOfFame, setHallOfFame] = React.useState([]); // Pronto para receber histórico de campeões
   const [selectedTiebreakerAthlete, setSelectedTiebreakerAthlete] = React.useState(null);
   const currentLeagueId = activeChallengeId || challenges?.[0]?.id || null;
+const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
+  const [selectedSeasonKey, setSelectedSeasonKey] = React.useState('current');
+  const currentLeagueObj = (challenges || []).find(c => String(c.id) === String(currentLeagueId));
+  const currentLeaguePeriod = String(currentLeagueObj?.rules?.base?.periodo || 'mensal').toLowerCase();
 
+  // Gera APENAS a temporada atual + anteriores já encerradas (NUNCA futuras)
+  const buildSeasonOptions = React.useCallback((period, workoutsList, createdAtStr) => {
+    const now = new Date();
+
+    const makeRange = (refDate) => {
+      const ry = refDate.getFullYear();
+      const rm = refDate.getMonth();
+      const rd = refDate.getDate();
+
+      if (period === 'semanal') {
+        const dow = refDate.getDay(); // 0 = Domingo, 6 = Sábado
+        const start = new Date(ry, rm, rd - dow, 0, 0, 0, 0);
+        const end = new Date(ry, rm, rd + (6 - dow), 23, 59, 59, 999);
+        const key = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
+        const label = `Semana ${start.toLocaleDateString('pt-BR')} a ${end.toLocaleDateString('pt-BR')}`;
+        return { key, start, end, label };
+      }
+
+      if (period === 'anual') {
+        const start = new Date(ry, 0, 1, 0, 0, 0, 0);
+        const end = new Date(ry, 11, 31, 23, 59, 59, 999);
+        return { key: `${ry}`, start, end, label: `Temporada ${ry}` };
+      }
+
+      // mensal (padrão)
+      const start = new Date(ry, rm, 1, 0, 0, 0, 0);
+      const end = new Date(ry, rm + 1, 0, 23, 59, 59, 999);
+      const monthName = start.toLocaleString('pt-BR', { month: 'long' });
+      const key = `${ry}-${String(rm + 1).padStart(2, '0')}`;
+      return { key, start, end, label: `${monthName.charAt(0).toUpperCase() + monthName.slice(1)}/${ry}` };
+    };
+
+    const current = makeRange(now);
+    const options = [{ ...current, key: 'current', label: `${current.label} (Atual)` }];
+
+    // Data mais antiga: criação da liga ou treino mais antigo
+    let oldest = createdAtStr ? new Date(createdAtStr) : new Date(now);
+    (workoutsList || []).forEach((w) => {
+      if (w?.date) {
+        const wd = new Date(String(w.date).includes('T') ? w.date : `${w.date}T12:00:00`);
+        if (!isNaN(wd) && wd < oldest) oldest = wd;
+      }
+    });
+
+    // Anda apenas para trás até a data mais antiga (nunca para frente)
+    let cursor = new Date(current.start);
+    let safety = 0;
+    while (safety < 24) {
+      if (period === 'semanal') cursor.setDate(cursor.getDate() - 7);
+      else if (period === 'anual') cursor.setFullYear(cursor.getFullYear() - 1);
+      else cursor.setMonth(cursor.getMonth() - 1);
+
+      const range = makeRange(cursor);
+      if (range.end < oldest) break;
+      options.push({ ...range, label: `${range.label} (Encerrada)` });
+      safety++;
+    }
+
+    return options;
+  }, []);
+
+  const seasonOptions = React.useMemo(
+    () => buildSeasonOptions(currentLeaguePeriod, leagueWorkouts, currentLeagueObj?.created_at),
+    [buildSeasonOptions, currentLeaguePeriod, leagueWorkouts, currentLeagueObj?.created_at]
+  );
+
+  const activeSeasonRange =
+    seasonOptions.find(o => o.key === selectedSeasonKey) || seasonOptions[0];
+
+  React.useEffect(() => {
+    setSelectedSeasonKey('current');
+  }, [currentLeagueId]);
+  
   React.useEffect(() => {
     if (currentUser?.id && currentLeagueId) {
       loadUserStatus();
@@ -49,7 +126,18 @@ export default function RankingScreen({
         .select('*')
         .eq('league_id', currentLeagueId);
       if (allMembers) setLeagueMembers(allMembers);
-
+// Busca treinos aprovados para somar pontos/desempate por temporada
+      const { data: allWorkouts } = await supabase
+        .from('pending_workouts')
+        .select('*');
+      if (Array.isArray(allWorkouts)) {
+        const filteredLeagueWorkouts = allWorkouts.filter((w) => {
+          const sameLeague = String(w.challenge_id || w.league_id || '') === String(currentLeagueId);
+          const isApproved = String(w.status || '').toLowerCase() === 'approved';
+          return sameLeague && isApproved;
+        });
+        setLeagueWorkouts(filteredLeagueWorkouts);
+      }
       setUserMembership(memData || null);
 
       // 2. Busca o status atual de inscrições da liga (Aberto/Fechado)
@@ -221,20 +309,49 @@ export default function RankingScreen({
     .filter(m => m.status === 'ATLETA ATIVO')
     .map(m => {
       const prof = (profiles || []).find(p => String(p.id) === String(m.user_id));
+
+      // Filtra apenas os treinos aprovados do atleta dentro da temporada selecionada
+      const seasonWorkouts = (leagueWorkouts || []).filter((w) => {
+        if (String(w.user_id || w.athlete_id || '') !== String(m.user_id)) return false;
+        if (!w.date || !activeSeasonRange) return false;
+        const wDate = new Date(String(w.date).includes('T') ? w.date : `${w.date}T12:00:00`);
+        return wDate >= activeSeasonRange.start && wDate <= activeSeasonRange.end;
+      });
+
+      let seasonPts = 0;
+      let seasonSteps = 0;
+      let seasonKm = 0;
+      let seasonMinutes = 0;
+
+      seasonWorkouts.forEach((w) => {
+        seasonPts += Number(w.points_computed) || 0;
+        const act = String(w.activity || '');
+        if (act.includes('Passos Diários')) {
+          seasonSteps += Number(w.km_distance) || 0;
+        } else {
+          seasonKm += Number(w.km_distance) || 0;
+        }
+        seasonMinutes += Number(w.duration_minutes || w.total_minutes || 0) || 0;
+      });
+
       return {
         ...m,
         name: prof?.nickname || prof?.full_name || 'Atleta MuvFit',
         avatar: prof?.avatar_url || 'https://via.placeholder.com/100',
-        points: m.points || 0,
+        points: seasonPts,
         tiebreakers: {
           bancoPontos: m.bank_points || 0,
-          passos: m.daily_steps || 0,
-          km: m.total_km || 0,
-          tempo: m.total_minutes || 0
+          passos: seasonSteps,
+          km: Math.round(seasonKm * 100) / 100,
+          tempo: seasonMinutes
         }
       };
     })
-    .sort((a, b) => b.points - a.points);
+    .sort((a, b) => {
+      if (b.points !== a.points) return b.points - a.points;
+      if (b.tiebreakers.passos !== a.tiebreakers.passos) return b.tiebreakers.passos - a.tiebreakers.passos;
+      return b.tiebreakers.km - a.tiebreakers.km;
+    });
 
   const spectators = (leagueMembers || [])
     .filter(m => m.status !== 'ATLETA ATIVO' && m.status !== 'MEMBRO PENDENTE')
@@ -246,7 +363,7 @@ export default function RankingScreen({
         avatar: prof?.avatar_url || 'https://via.placeholder.com/100'
       };
     });
-  const currentLeagueObj = (challenges || []).find(c => String(c.id) === String(currentLeagueId));
+  
   const currentLeagueName = currentLeagueObj?.title || currentLeagueObj?.name || 'Classificação da Liga';
   return (
     <ScrollView contentContainerStyle={styles.container}>
@@ -372,8 +489,37 @@ export default function RankingScreen({
 
       {/* 2. 🏆 CLASSIFICAÇÃO (ATLETAS ATIVOS) */}
       <View style={styles.sectionCard}>
-        <Text style={styles.sectionTitle}>🏆 Classificação ({activeAthletes.length})</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 8 }}>
+          <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>
+            🏆 Classificação ({activeAthletes.length})
+          </Text>
 
+          {Array.isArray(seasonOptions) && seasonOptions.length > 0 && (
+            <View style={{ borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 6, backgroundColor: '#F8FAFC', overflow: 'hidden', height: 32, justifyContent: 'center' }}>
+              <select
+                value={selectedSeasonKey}
+                onChange={(e) => setSelectedSeasonKey(e.target.value)}
+                style={{
+                  height: '100%',
+                  padding: '0 8px',
+                  border: 'none',
+                  outline: 'none',
+                  fontSize: '12px',
+                  fontWeight: 'bold',
+                  color: '#1E3A8A',
+                  backgroundColor: 'transparent',
+                  cursor: 'pointer'
+                }}
+              >
+                {seasonOptions.map((s) => (
+                  <option key={s.key} value={s.key}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </View>
+          )}
+        </View>
         {activeAthletes.length === 0 ? (
           <Text style={styles.emptyText}>Nenhum atleta ativo inscrito nesta liga ainda.</Text>
         ) : (
