@@ -87,25 +87,21 @@ export default function WorkoutModal({
   const currentRuleKey = getActivityRuleKey(selectedActivity);
 
   // Verifica dinamicamente em qualquer liga selecionada se a modalidade atual está desabilitada no Admin
+  // Exceção inteligente: para "Passos Diários", permite enviar se estiver habilitado como atividade OU como critério de desempate
   const blockedLeagues = selectedLeagueIds
     .map(id => activeLeagues.find(l => String(l.id) === String(id)))
     .filter(league => {
       if (!league) return false;
       const enabledMap = league.rules?.enabledActivities;
-      return enabledMap && enabledMap[currentRuleKey] === false;
+      const isActivityEnabled = !enabledMap || enabledMap[currentRuleKey] !== false;
+
+      if (currentRuleKey === 'Passos Diários') {
+        const isTiebreakerEnabled = !!league.rules?.base?.desempates?.passos?.enabled;
+        return !isActivityEnabled && !isTiebreakerEnabled;
+      }
+
+      return !isActivityEnabled;
     });
-
-  const hasBlockedLeague = blockedLeagues.length > 0;
-  const isSubmitDisabled = submitting || !photoEvidence || hasBlockedLeague;
-
-  const handleAddLeague = (leagueId) => {
-    if (!leagueId) return;
-    setSelectedLeagueIds(prev => (prev.includes(leagueId) ? prev : [...prev, leagueId]));
-  };
-
-  const handleRemoveLeague = (leagueId) => {
-    setSelectedLeagueIds(prev => prev.filter(id => id !== leagueId));
-  };
 
   // 🧮 CALCULO AUTOMÁTICO DE TEMPO TOTAL EM MINUTOS
   const calcularTempoTotal = () => {
