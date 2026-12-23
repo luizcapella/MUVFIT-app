@@ -679,18 +679,23 @@ export default function DashboardScreen({
       <ModalidadesGrafico 
         isOpen={modalityRadarModalOpen} 
         onClose={() => setModalityRadarModalOpen(false)} 
+        userId={selectedProfileId || currentUser?.id}
+        challenges={challenges}
       />
 
       <KmTotalGrafico 
         isOpen={modalKmVisivelLocal} 
         onClose={() => setModalKmVisivelLocal(false)} 
+        userId={selectedProfileId || currentUser?.id}
+        challenges={challenges}
       />
 
       <TempoAtividadeGrafico 
         isOpen={modalTempoVisivelLocal} 
         onClose={() => setModalTempoVisivelLocal(false)} 
+        userId={selectedProfileId || currentUser?.id}
+        challenges={challenges}
       />
-
       <TreinoCalendarioModal 
         isOpen={modalCalendarioVisivel} 
         onClose={() => setModalCalendarioVisivel(false)} 
