@@ -24,6 +24,7 @@ const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
   const [selectedSeasonKey, setSelectedSeasonKey] = React.useState('current');
   const currentLeagueObj = (challenges || []).find(c => String(c.id) === String(currentLeagueId));
   const rawPeriod =
+    currentLeagueObj?.rules?.base?.leagueDuration ||
     currentLeagueObj?.rules?.base?.periodo ||
     currentLeagueObj?.rules?.base?.period ||
     currentLeagueObj?.rules?.base?.duration ||
