@@ -102,7 +102,8 @@ export default function WorkoutModal({
 
       return !isActivityEnabled;
     });
-
+const hasBlockedLeague = blockedLeagues.length > 0;
+  const isSubmitDisabled = submitting || !photoEvidence || hasBlockedLeague;
   // 🧮 CALCULO AUTOMÁTICO DE TEMPO TOTAL EM MINUTOS
   const calcularTempoTotal = () => {
     const inicioAbsoluto = (parseInt(startHour) * 60) + parseInt(startMinute);
