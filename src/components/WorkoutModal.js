@@ -111,6 +111,11 @@ const hasBlockedLeague = blockedLeagues.length > 0;
       prev.includes(strId) ? prev : [...prev, strId]
     );
   };
+  const handleRemoveLeague = (leagueId) => {
+    setSelectedLeagueIds((prev) =>
+      prev.filter((id) => String(id) !== String(leagueId))
+    );
+  };
   // 🧮 CALCULO AUTOMÁTICO DE TEMPO TOTAL EM MINUTOS
   const calcularTempoTotal = () => {
     const inicioAbsoluto = (parseInt(startHour) * 60) + parseInt(startMinute);
