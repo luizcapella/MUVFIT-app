@@ -12,7 +12,8 @@ export default function TempoAtividadeGrafico({
 }) {
   const dataAtual = new Date();
   const anoAtual = dataAtual.getFullYear();
-
+  const [carregando, setCarregando] = useState(false);
+  const [ligasUsuario, setLigasUsuario] = useState([]);
   const [tipoFiltroAtivo, setTipoFiltroAtivo] = useState('meses');
   const [ligaSelecionada, setLigaSelecionada] = useState('all');
 
@@ -59,7 +60,45 @@ export default function TempoAtividadeGrafico({
 
     buscarTreinos();
   }, [isOpen, userId]);
+// Busca as ligas em que o atleta participa (league_memberships + challenges)
+  useEffect(() => {
+    if (!isOpen) return;
 
+    const carregarLigasDoUsuario = async () => {
+      if (!userId) {
+        setLigasUsuario(Array.isArray(challenges) ? challenges : []);
+        return;
+      }
+
+      try {
+        const [{ data: memberships }, { data: allChallenges }] = await Promise.all([
+          supabase.from('league_memberships').select('league_id').eq('user_id', userId),
+          supabase.from('challenges').select('id, title')
+        ]);
+
+        const baseLigas =
+          Array.isArray(allChallenges) && allChallenges.length > 0
+            ? allChallenges
+            : Array.isArray(challenges)
+            ? challenges
+            : [];
+
+        if (Array.isArray(memberships) && memberships.length > 0) {
+          const ids = new Set(memberships.map((m) => String(m.league_id)));
+          const filtradas = baseLigas.filter((c) => ids.has(String(c.id)));
+          setLigasUsuario(filtradas.length > 0 ? filtradas : baseLigas);
+        } else {
+          setLigasUsuario(baseLigas);
+        }
+      } catch (err) {
+        console.log('Erro ao carregar ligas do usuário:', err);
+        setLigasUsuario(Array.isArray(challenges) ? challenges : []);
+      }
+    };
+
+    carregarLigasDoUsuario();
+  }, [isOpen, userId, challenges]);
+  
   useEffect(() => {
     if (tipoFiltroAtivo === 'temporada') {
       if (temporadaSelecionada === 'atual') {
@@ -186,7 +225,7 @@ export default function TempoAtividadeGrafico({
                 style={{ width: '100%', height: '30px', borderRadius: '4px', border: '1px solid #CBD5E1', padding: '0 6px', fontSize: '12px', fontWeight: '700', color: '#F97316', backgroundColor: '#FFFFFF', outline: 'none' }}
               >
                 <option value="all">🌐 Todas as Ligas</option>
-                {(challenges || []).map((c) => (
+                {(ligasUsuario || []).map((c) => (
                   <option key={c.id} value={String(c.id)}>
                     {c.title || 'Liga'}
                   </option>
