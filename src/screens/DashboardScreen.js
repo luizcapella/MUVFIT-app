@@ -1,4 +1,4 @@
-// src/screens/DashboardScreen.js (Parte 1 de 2)
+// src/screens/DashboardScreen.js
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal, TextInput, Alert, Image } from 'react-native';
 import { supabase } from '../../supabaseClient';
@@ -25,24 +25,24 @@ export default function DashboardScreen({
 }) {
 
   // Calendário do Atleta
-    const [modalCalendarioVisivel, setModalCalendarioVisivel] = useState(false);
+  const [modalCalendarioVisivel, setModalCalendarioVisivel] = useState(false);
 
   // Controle da Janela de Tempo em Atividade
   const [modalTempoVisivelLocal, setModalTempoVisivelLocal] = useState(false);
 
   // Controle da Janela de KM Percorridos
-      const [modalKmVisivelLocal, setModalKmVisivelLocal] = useState(false);
+  const [modalKmVisivelLocal, setModalKmVisivelLocal] = useState(false);
    
   // Controle da Janela de Gráfico de Modalidades
-    const [modalityRadarModalOpen, setModalityRadarModalOpen] = useState(false);
+  const [modalityRadarModalOpen, setModalityRadarModalOpen] = useState(false);
 
   // Controle de Galeria do Atleta
-    const [isAthleteGalleryOpen, setIsAthleteGalleryOpen] = useState(false);
+  const [isAthleteGalleryOpen, setIsAthleteGalleryOpen] = useState(false);
 
-   //  Controle de Metas Pessoais
+  // Controle de Metas Pessoais
   const [isAthleteGoalsOpen, setIsAthleteGoalsOpen] = useState(false);
 
-  //  Controle do modal de edição de perfil
+  // Controle do modal de edição de perfil
   const [isEditPerfilModalOpen, setIsEditPerfilModalOpen] = useState(false);
 
   // 🔄 Esteira de Carregamento Nativa: Alinhada com o gráfico do App.js
@@ -60,14 +60,11 @@ export default function DashboardScreen({
         if (error) throw error;
 
         if (data && typeof setWeightHistoryList === 'function') {
-          // Ordena cronologicamente os pesos para o gráfico traçar a linha perfeitamente
           const sortedData = data.sort(
             (a, b) => new Date(a.period + '-01') - new Date(b.period + '-01')
           );
-          // Envia os dados direto para a memória do App.js alimentar o gráfico maior
           setWeightHistoryList(sortedData);
 
-          // Sincroniza de forma automática a última meta de peso cadastrada pelo atleta
           const lastMetaRecord = [...data].reverse().find(w => w.meta !== null);
           if (lastMetaRecord && typeof setWeightMetaInput === 'function') {
             setWeightMetaInput(String(lastMetaRecord.meta));
@@ -84,7 +81,6 @@ export default function DashboardScreen({
   // Controle do modal de edição de perfil
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isLeaguePickerOpen, setIsLeaguePickerOpen] = useState(false);
-  // Se não houver ID selecionado ou se o ID for igual ao meu, eu sou o dono do perfil
   const isOwner = !selectedProfileId || selectedProfileId === currentUser?.id;
 
   // Estados dos campos do Perfil do Atleta
@@ -98,37 +94,39 @@ export default function DashboardScreen({
   // Estado da Liga Selecionada no filtro individualizado
   const [selectedLeagueFilter, setSelectedLeagueFilter] = useState('all');
   
-// Status real do atleta na liga (TELESPECTADOR, ATLETA PENDENTE, ATLETA ATIVO)
+  // Status real do atleta na liga (TELESPECTADOR, ATLETA PENDENTE, ATLETA ATIVO)
   const [athleteStatus, setAthleteStatus] = useState('TELESPECTADOR');
-const [athletePoints, setAthletePoints] = useState(0);
+  const [athletePoints, setAthletePoints] = useState(0);
   const [athleteSteps, setAthleteSteps] = useState(0);
 
+  // ✅ Busca todos os treinos sem filtros de coluna (evita erro 400 / 42703) e filtra com segurança no JS
   useEffect(() => {
     const fetchAthleteStats = async () => {
       const targetUserId = selectedProfileId || currentUser?.id;
       if (!targetUserId) return;
 
       try {
-        let query = supabase
+        const { data, error } = await supabase
           .from('pending_workouts')
-          .select('*')
-          .eq('user_id', targetUserId)
-          .eq('status', 'approved');
+          .select('*');
 
-        if (selectedLeagueFilter !== 'all') {
-          query = query.eq('challenge_id', selectedLeagueFilter);
-        }
-
-        const { data, error } = await query;
         if (error || !Array.isArray(data)) return;
 
         let totalPts = 0;
         let totalSteps = 0;
 
         data.forEach((w) => {
-          totalPts += Number(w.points_computed) || 0;
-          if (String(w.activity || '').includes('Passos Diários')) {
-            totalSteps += Number(w.km_distance) || 0;
+          const sameUser = String(w.user_id || w.athlete_id || '') === String(targetUserId);
+          const isApproved = String(w.status || '').toLowerCase() === 'approved';
+          const sameLeague =
+            selectedLeagueFilter === 'all' ||
+            String(w.challenge_id || w.league_id || '') === String(selectedLeagueFilter);
+
+          if (sameUser && isApproved && sameLeague) {
+            totalPts += Number(w.points_computed) || 0;
+            if (String(w.activity || '').includes('Passos Diários')) {
+              totalSteps += Number(w.km_distance) || 0;
+            }
           }
         });
 
@@ -141,6 +139,7 @@ const [athletePoints, setAthletePoints] = useState(0);
 
     fetchAthleteStats();
   }, [selectedProfileId, currentUser?.id, selectedLeagueFilter]);
+
   useEffect(() => {
     const fetchAthleteStatus = async () => {
       const targetUserId = selectedProfileId || currentUser?.id;
@@ -174,17 +173,16 @@ const [athletePoints, setAthletePoints] = useState(0);
 
   const getStatusDisplay = () => {
     if (athleteStatus === 'ATLETA ATIVO') {
-      return { label: 'Atleta Ativo', color: '#22c55e' }; // Verde
+      return { label: 'Atleta Ativo', color: '#22c55e' };
     }
     if (athleteStatus === 'ATLETA PENDENTE') {
-      return { label: 'Atleta Pendente', color: '#facc15' }; // Amarelo
+      return { label: 'Atleta Pendente', color: '#facc15' };
     }
-    return { label: 'Telespectador', color: '#60a5fa' }; // Azul
+    return { label: 'Telespectador', color: '#60a5fa' };
   };
 
   const statusDisplay = getStatusDisplay();
 
-  // Atualiza os campos do formulário sempre que o usuário logado mudar
   useEffect(() => {
     if (currentUser) {
       setProfileName(currentUser.name || '');
@@ -195,7 +193,6 @@ const [athletePoints, setAthletePoints] = useState(0);
     }
   }, [currentUser]);
 
-  // FUNÇÃO AUXILIAR: CALCULAR IDADE DINAMICAMENTE
   const calculateComputedAge = (dateString) => {
     if (!dateString) return '--';
     const parts = dateString.split('/');
@@ -216,7 +213,6 @@ const [athletePoints, setAthletePoints] = useState(0);
     return age >= 0 ? `${age} anos` : '--';
   };
 
-  // FUNÇÃO: MÁSCARA AUTOMÁTICA PARA DATA (DD/MM/AAAA)
   const handleBirthDateChange = (text) => {
     const cleaned = text.replace(/\D/g, '');
     let formatted = cleaned;
@@ -229,7 +225,6 @@ const [athletePoints, setAthletePoints] = useState(0);
     setProfileBirthDate(formatted);
   };
 
-    // FUNÇÃO EXCLUSIVA: ABRIR A CÂMERA DO CELULAR
   async function handleTakePhoto() {
     try {
       const input = document.createElement('input');
@@ -258,7 +253,6 @@ const [athletePoints, setAthletePoints] = useState(0);
     } catch (err) { console.log(err); }
   }
 
-  // FUNÇÃO EXCLUSIVA: ABRIR A GALERIA DE FOTOS
   async function handlePickFromGallery() {
     try {
       const input = document.createElement('input');
@@ -286,9 +280,6 @@ const [athletePoints, setAthletePoints] = useState(0);
     } catch (err) { console.log(err); }
   }
 
-
-
-  // FUNÇÃO: GRAVAR ATUALIZAÇÕES DO PERFIL NO SUPABASE
   async function handleSaveProfile() {
     if (!profileName.trim() || !profileNickname.trim()) {
       Alert.alert('Atenção', 'Nome Completo e Apelido são campos obrigatórios.');
@@ -296,7 +287,6 @@ const [athletePoints, setAthletePoints] = useState(0);
     }
     setSavingProfile(true);
     try {
-      // Converte data BR (DD/MM/AAAA) para formato ISO (AAAA-MM-DD) aceito pelo banco profiles
       let isoBirthDate = null;
       if (profileBirthDate.length === 10) {
         const parts = profileBirthDate.split('/');
@@ -329,14 +319,13 @@ const [athletePoints, setAthletePoints] = useState(0);
     }
   }
 
-  // Gera as opções da janela de seleção de ligas dinamicamente blindada contra erro undefined
   const leagueOptions = [
     { label: '🌐 Todas as Ligas (Somatório Geral)', value: 'all' },
     ...(Array.isArray(challenges) 
       ? challenges.map(c => ({ label: String(c?.title || 'Desafio'), value: String(c?.id || '') })) 
       : [])
   ];
-  // Retorna o nome amigável da liga selecionada
+
   const getSelectedLeagueLabel = () => {
     const found = leagueOptions.find(o => o.value === selectedLeagueFilter);
     return found ? found.label : '🌐 Selecionar Liga';
@@ -354,7 +343,7 @@ const [athletePoints, setAthletePoints] = useState(0);
         <View style={styles.profileMetaInfo}>
           <Text style={styles.athleteProfileName}>👋 {profileNickname || profileName || 'Atleta MuvFit'}</Text>
           <Text style={styles.athleteAgeLabel}>📅 Idade: {calculateComputedAge(profileBirthDate)}</Text>
-         {selectedLeagueFilter !== 'all' && (
+          {selectedLeagueFilter !== 'all' && (
             <Text style={styles.statusBadgeText}>
               ⚙️ Status:{' '}
               <Text style={{ color: statusDisplay.color, fontWeight: 'bold' }}>
@@ -363,7 +352,7 @@ const [athletePoints, setAthletePoints] = useState(0);
             </Text>
           )}
           
-                    {isOwner && (
+          {isOwner && (
             <TouchableOpacity style={styles.editProfileTriggerBtn} onPress={() => setIsEditModalOpen(true)}>
               <Text style={styles.editProfileTriggerBtnText}>📝 EDITAR PERFIL</Text>
             </TouchableOpacity>
@@ -371,7 +360,7 @@ const [athletePoints, setAthletePoints] = useState(0);
         </View>
       </View>
 
-           {/* JANELA DE SELEÇÃO DE LIGAS COM SOBREPOSIÇÃO MODAL */}
+      {/* JANELA DE SELEÇÃO DE LIGAS COM SOBREPOSIÇÃO MODAL */}
       <View style={styles.leagueFilterSectionBox}>
         <Text style={styles.pickerFieldLabelTitle}>🔍 Visualizar Desempenho por Liga:</Text>
         <TouchableOpacity style={styles.leaguePickerTriggerBtn} onPress={() => setIsLeaguePickerOpen(true)}>
@@ -389,7 +378,7 @@ const [athletePoints, setAthletePoints] = useState(0);
           <View style={styles.leaguePickerModalContentCard}>
             <Text style={styles.leaguePickerModalTitleHeader}>Selecione a Liga para Individualizar:</Text>
             <ScrollView style={styles.leagueOptionsListArea}>
-                        {leagueOptions.map((option) => {
+              {leagueOptions.map((option) => {
                 const isSelected = option.value === selectedLeagueFilter;
                 return (
                   <TouchableOpacity
@@ -397,7 +386,6 @@ const [athletePoints, setAthletePoints] = useState(0);
                     style={[styles.leagueOptionItemRow, isSelected && styles.leagueOptionItemRowActive]}
                     onPress={() => {
                       setIsLeaguePickerOpen(false);
-                      // Garante que o modal feche antes do estado atualizar a tela de fundo
                       setTimeout(() => {
                         if (setSelectedLeagueFilter) {
                           setSelectedLeagueFilter(option.value);
@@ -411,7 +399,6 @@ const [athletePoints, setAthletePoints] = useState(0);
                   </TouchableOpacity>
                 );
               })}
-
             </ScrollView>
             <TouchableOpacity style={styles.leaguePickerCancelBtn} onPress={() => setIsLeaguePickerOpen(false)}>
               <Text style={styles.leaguePickerCancelBtnText}>Cancelar</Text>
@@ -420,34 +407,34 @@ const [athletePoints, setAthletePoints] = useState(0);
         </TouchableOpacity>
       </Modal>
 
-          {/* 🎯 ABA COLAPSÁVEL: METAS PESSOAIS (POSICIONADA ABAIXO DOS GRÁFICOS) */}
-          <TouchableOpacity
-            onPress={() => setIsAthleteGoalsOpen(!isAthleteGoalsOpen)}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: 14,
-              backgroundColor: '#FFFFFF',
-              borderRadius: 8,
-              borderWidth: 1,
-              borderColor: '#E2E8F0',
-              marginBottom: 16,
-              marginTop: 4
-            }}
-          >
-            <Text style={{ fontSize: 14, fontWeight: '700', color: '#1E3A8A' }}>🎯 Minhas Metas Pessoais</Text>
-            <Text style={{ fontSize: 12, color: '#64748B', fontWeight: 'bold' }}>{isAthleteGoalsOpen ? '▲ RECOLHER' : '▼ EXPANDIR'}</Text>
-          </TouchableOpacity>
+      {/* 🎯 ABA COLAPSÁVEL: METAS PESSOAIS */}
+      <TouchableOpacity
+        onPress={() => setIsAthleteGoalsOpen(!isAthleteGoalsOpen)}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: 14,
+          backgroundColor: '#FFFFFF',
+          borderRadius: 8,
+          borderWidth: 1,
+          borderColor: '#E2E8F0',
+          marginBottom: 16,
+          marginTop: 4
+        }}
+      >
+        <Text style={{ fontSize: 14, fontWeight: '700', color: '#1E3A8A' }}>🎯 Minhas Metas Pessoais</Text>
+        <Text style={{ fontSize: 12, color: '#64748B', fontWeight: 'bold' }}>{isAthleteGoalsOpen ? '▲ RECOLHER' : '▼ EXPANDIR'}</Text>
+      </TouchableOpacity>
 
-          {isAthleteGoalsOpen && (
-            <View style={{ marginBottom: 16 }}>
-              <AthleteGoals 
-                isOpen={isAthleteGoalsOpen} 
-                setIsOpen={setIsAthleteGoalsOpen} 
-              />
-            </View>
-          )}
+      {isAthleteGoalsOpen && (
+        <View style={{ marginBottom: 16 }}>
+          <AthleteGoals 
+            isOpen={isAthleteGoalsOpen} 
+            setIsOpen={setIsAthleteGoalsOpen} 
+          />
+        </View>
+      )}
 
       {/* QUADRO DE MEDALHAS COMPACTO */}
       <View style={styles.squareMedalDisplayCard}>
@@ -468,7 +455,7 @@ const [athletePoints, setAthletePoints] = useState(0);
         </View>
       </View>
 
-      {/* GRADE DE QUADRADOS INFORMATIVOS (ESTILO INSPEÇÃO REQUISITADA) */}
+      {/* GRADE DE QUADRADOS INFORMATIVOS */}
       <View style={styles.quadGridDataWrapperRow}>
         <View style={styles.infoSquareDataBox}>
           <Text style={styles.squareBigNumberValue}>{athletePoints}</Text>
@@ -485,118 +472,111 @@ const [athletePoints, setAthletePoints] = useState(0);
           <Text style={styles.squareSubLabelLabel}>🚶 PASSOS</Text>
         </View>
       </View>
-          {/* 📊 SEÇÃO DE EVOLUÇÃO E ESTATÍSTICAS DO ATLETA (ABAIXO DOS CARDS DE PONTOS) */}
-          <View style={{ marginTop: 16, marginBottom: 16 }}>
-            <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1E3A8A', marginBottom: 12 }}>
-              📊 Evolução & Estatísticas do Atleta
-            </Text>
 
-            {/* Primeira Fileira (Peso e Modalidades) */}
-            <View style={{ flexDirection: 'row', gap: 12, marginBottom: 12 }}>
-              <TouchableOpacity
-                style={{ flex: 1, backgroundColor: '#FFFFFF', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#E2E8F0', elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 3 }}
-                onPress={() => typeof setIsWeightChartModalOpen === 'function' && setIsWeightChartModalOpen(true)}
-              >
-                <Text style={{ fontSize: 20, marginBottom: 4 }}>⚖️</Text>
-                <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1E293B' }}>Evolução de Peso</Text>
-                <Text style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>Ver histórico e gráficos</Text>
-              </TouchableOpacity>
+      {/* 📊 SEÇÃO DE EVOLUÇÃO E ESTATÍSTICAS DO ATLETA */}
+      <View style={{ marginTop: 16, marginBottom: 16 }}>
+        <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1E3A8A', marginBottom: 12 }}>
+          📊 Evolução & Estatísticas do Atleta
+        </Text>
 
-              <TouchableOpacity
-                style={{ flex: 1, backgroundColor: '#FFFFFF', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#E2E8F0', elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 3 }}
-                onPress={() => setModalityRadarModalOpen(true)}
-              >
-                <Text style={{ fontSize: 20, marginBottom: 4 }}>📊</Text>
-                <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1E293B' }}>Modalidades</Text>
-                <Text style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>Top práticas em %</Text>
-              </TouchableOpacity>
-            </View>
+        <View style={{ flexDirection: 'row', gap: 12, marginBottom: 12 }}>
+          <TouchableOpacity
+            style={{ flex: 1, backgroundColor: '#FFFFFF', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#E2E8F0', elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 3 }}
+            onPress={() => typeof setIsWeightChartModalOpen === 'function' && setIsWeightChartModalOpen(true)}
+          >
+            <Text style={{ fontSize: 20, marginBottom: 4 }}>⚖️</Text>
+            <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1E293B' }}>Evolução de Peso</Text>
+            <Text style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>Ver histórico e gráficos</Text>
+          </TouchableOpacity>
 
-                      {/* Segunda Fileira (KM Total e Tempo) */}
-          <View style={{ flexDirection: 'row', gap: 12 }}>
-            {/* 🏃 BOTÃO DO GRÁFICO DE KM TOTAL */}
-            <TouchableOpacity
-              style={{ flex: 1, backgroundColor: '#FFFFFF', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#E2E8F0' }}
-              onPress={() => setModalKmVisivelLocal(true)}
-            >
-              <Text style={{ fontSize: 20, marginBottom: 4 }}>🏃</Text>
-              <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1E293B' }}>KM Total Percorrido</Text>
-              <Text style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>Distância acumulada</Text>
-            </TouchableOpacity>
+          <TouchableOpacity
+            style={{ flex: 1, backgroundColor: '#FFFFFF', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#E2E8F0', elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 3 }}
+            onPress={() => setModalityRadarModalOpen(true)}
+          >
+            <Text style={{ fontSize: 20, marginBottom: 4 }}>📊</Text>
+            <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1E293B' }}>Modalidades</Text>
+            <Text style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>Top práticas em %</Text>
+          </TouchableOpacity>
+        </View>
 
-                      {/* ⏱️ BOTÃO DO TEMPORIZADOR DE ATIVIDADE */}
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <TouchableOpacity
+            style={{ flex: 1, backgroundColor: '#FFFFFF', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#E2E8F0' }}
+            onPress={() => setModalKmVisivelLocal(true)}
+          >
+            <Text style={{ fontSize: 20, marginBottom: 4 }}>🏃</Text>
+            <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1E293B' }}>KM Total Percorrido</Text>
+            <Text style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>Distância acumulada</Text>
+          </TouchableOpacity>
+
           <TouchableOpacity
             style={{ flex: 1, backgroundColor: '#FFFFFF', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#E2E8F0' }}
             onPress={() => setModalTempoVisivelLocal(true)}
-            >
-              <Text style={{ fontSize: 20, marginBottom: 4 }}>⏱️</Text>
-              <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1E293B' }}>Tempo de Atividade</Text>
-              <Text style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>Minutos em movimento</Text>
-            </TouchableOpacity>
-          </View>
+          >
+            <Text style={{ fontSize: 20, marginBottom: 4 }}>⏱️</Text>
+            <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1E293B' }}>Tempo de Atividade</Text>
+            <Text style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>Minutos em movimento</Text>
+          </TouchableOpacity>
         </View>
+      </View>
 
-          {/* 🖼️ ABA COLAPSÁVEL: GALERIA DE FOTOS DO ATLETA (ÚLTIMO ITEM DA CENTRAL) */}
-          <TouchableOpacity
-            onPress={() => setIsAthleteGalleryOpen(!isAthleteGalleryOpen)}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: 14,
-              backgroundColor: '#FFFFFF',
-              borderRadius: 8,
-              borderWidth: 1,
-              borderColor: '#E2E8F0',
-              marginBottom: 20,
-              marginTop: 12
-            }}
-          >
-            <Text style={{ fontSize: 14, fontWeight: '700', color: '#1E3A8A' }}>🖼️ Galeria de Fotos do Atleta</Text>
-            <Text style={{ fontSize: 12, color: '#64748B', fontWeight: 'bold' }}>{isAthleteGalleryOpen ? '▲ RECOLHER' : '▼ EXPANDIR'}</Text>
-          </TouchableOpacity>
+      {/* 🖼️ ABA COLAPSÁVEL: GALERIA DE FOTOS DO ATLETA */}
+      <TouchableOpacity
+        onPress={() => setIsAthleteGalleryOpen(!isAthleteGalleryOpen)}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: 14,
+          backgroundColor: '#FFFFFF',
+          borderRadius: 8,
+          borderWidth: 1,
+          borderColor: '#E2E8F0',
+          marginBottom: 20,
+          marginTop: 12
+        }}
+      >
+        <Text style={{ fontSize: 14, fontWeight: '700', color: '#1E3A8A' }}>🖼️ Galeria de Fotos do Atleta</Text>
+        <Text style={{ fontSize: 12, color: '#64748B', fontWeight: 'bold' }}>{isAthleteGalleryOpen ? '▲ RECOLHER' : '▼ EXPANDIR'}</Text>
+      </TouchableOpacity>
 
-          {isAthleteGalleryOpen && (
-            <View style={{ marginBottom: 20 }}>
-              <AthleteGallery 
-                isOpen={isAthleteGalleryOpen} 
-                setIsOpen={setIsAthleteGalleryOpen} 
-              />
-            </View>
-          )}
-
-          {/* 📅 BOTÃO HORIZONTAL: ACESSAR CALENDÁRIO DE TREINOS */}
-          <TouchableOpacity
-            style={{ backgroundColor: '#1E3A8A', borderRadius: 12, padding: 14, marginBottom: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: '#1D4ED8', elevation: 2 }}
-            onPress={() => setModalCalendarioVisivel(true)}
-          >
-            <Text style={{ fontSize: 18 }}>📅</Text>
-            <Text style={{ fontSize: 15, fontWeight: '800', color: '#FFFFFF' }}>Visualizar Calendário de Treinos</Text>
-          </TouchableOpacity>
-
-                            {/* 📊 INTERFACE DO GRÁFICO DE PIZZA: MODALIDADES MAIS PRATICADAS */}
-          <ModalidadesGrafico 
-            isOpen={modalityRadarModalOpen} 
-            onClose={() => setModalityRadarModalOpen(false)} 
+      {isAthleteGalleryOpen && (
+        <View style={{ marginBottom: 20 }}>
+          <AthleteGallery 
+            isOpen={isAthleteGalleryOpen} 
+            setIsOpen={setIsAthleteGalleryOpen} 
           />
+        </View>
+      )}
 
-                           {/* 🏃 INTERFACE DO GRÁFICO DE BARRAS PARALELAS: KM TOTAL PERCORRIDO */}
-          <KmTotalGrafico 
-            isOpen={modalKmVisivelLocal} 
-            onClose={() => setModalKmVisivelLocal(false)} 
-          />
+      {/* 📅 BOTÃO HORIZONTAL: ACESSAR CALENDÁRIO DE TREINOS */}
+      <TouchableOpacity
+        style={{ backgroundColor: '#1E3A8A', borderRadius: 12, padding: 14, marginBottom: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: '#1D4ED8', elevation: 2 }}
+        onPress={() => setModalCalendarioVisivel(true)}
+      >
+        <Text style={{ fontSize: 18 }}>📅</Text>
+        <Text style={{ fontSize: 15, fontWeight: '800', color: '#FFFFFF' }}>Visualizar Calendário de Treinos</Text>
+      </TouchableOpacity>
 
-                        {/* ⏱️ INTERFACE DO GRÁFICO DE BARRAS VERTICAIS: TEMPO EM ATIVIDADE */}
-          <TempoAtividadeGrafico 
-            isOpen={modalTempoVisivelLocal} 
-            onClose={() => setModalTempoVisivelLocal(false)} 
-          />
+      <ModalidadesGrafico 
+        isOpen={modalityRadarModalOpen} 
+        onClose={() => setModalityRadarModalOpen(false)} 
+      />
 
-                        {/* 📆 INTERFACE DO CALENDÁRIO DINÂMICO DE CONSISTÊNCIA */}
-          <TreinoCalendarioModal 
-            isOpen={modalCalendarioVisivel} 
-            onClose={() => setModalCalendarioVisivel(false)} 
-          />
+      <KmTotalGrafico 
+        isOpen={modalKmVisivelLocal} 
+        onClose={() => setModalKmVisivelLocal(false)} 
+      />
+
+      <TempoAtividadeGrafico 
+        isOpen={modalTempoVisivelLocal} 
+        onClose={() => setModalTempoVisivelLocal(false)} 
+      />
+
+      <TreinoCalendarioModal 
+        isOpen={modalCalendarioVisivel} 
+        onClose={() => setModalCalendarioVisivel(false)} 
+      />
 
       {/* MODAL WINDOW: EDITAR PERFIL DO ATLETA */}
       <Modal visible={isEditModalOpen} animationType="slide" transparent={false}>
@@ -609,14 +589,13 @@ const [athletePoints, setAthletePoints] = useState(0);
           </View>
 
           <ScrollView contentContainerStyle={styles.modalScrollBodyArea}>
-            {/* ENTRADA DE MÍDIA DA FOTO DE PERFIL */}
             <Text style={styles.formSectionFieldLabel}>📸 Foto de Perfil:</Text>
             <View style={styles.avatarMediaRowBox}>
               <Image 
                 source={{ uri: profileAvatar || 'https://picsum.photos' }} 
                 style={styles.modalPreviewAvatarImage} 
               />
-                                      <View style={styles.mediaSourceActionsColumn}>
+              <View style={styles.mediaSourceActionsColumn}>
                 <TouchableOpacity style={styles.mediaActionBtn} onPress={handleTakePhoto}>
                   <Text style={styles.mediaActionBtnText}>📷 Tirar Foto / Câmera</Text>
                 </TouchableOpacity>
@@ -624,10 +603,8 @@ const [athletePoints, setAthletePoints] = useState(0);
                   <Text style={styles.mediaActionBtnText}>🖼️ Abrir da Galeria</Text>
                 </TouchableOpacity>
               </View>
-
             </View>
 
-            {/* FORMULÁRIO DE ENTRADAS DE TEXTO */}
             <Text style={styles.formSectionFieldLabel}>Nome Completo:</Text>
             <TextInput
               style={styles.formTextInputField}
@@ -717,7 +694,7 @@ const styles = StyleSheet.create({
   addGoalText: { color: '#ffffff', fontSize: 11, fontWeight: 'bold' },
   emptyText: { fontSize: 12, color: '#64748b', fontStyle: 'italic' },
   goalItem: { fontSize: 12, color: '#334155', marginBottom: 3 },
-    pickerFieldLabelTitle: { fontSize: 12, fontWeight: 'bold', color: '#1e3a8a', marginBottom: 6, paddingHorizontal: 4 },
+  pickerFieldLabelTitle: { fontSize: 12, fontWeight: 'bold', color: '#1e3a8a', marginBottom: 6, paddingHorizontal: 4 },
   leaguePickerTriggerBtn: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 8, paddingHorizontal: 12, height: 42, justifyContent: 'center' },
   leaguePickerTriggerBtnText: { fontSize: 13, fontWeight: 'bold', color: '#f97316' },
   modalOverlayBackground: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.6)', justifyContent: 'center', alignItems: 'center', padding: 20 },
@@ -730,9 +707,6 @@ const styles = StyleSheet.create({
   leagueOptionItemTextActive: { color: '#ea580c', fontWeight: 'bold' },
   leaguePickerCancelBtn: { marginTop: 12, backgroundColor: '#cbd5e1', paddingVertical: 10, borderRadius: 6, alignItems: 'center' },
   leaguePickerCancelBtnText: { color: '#334155', fontSize: 13, fontWeight: 'bold' },
-
-
-  // Estilos da Janela Modal de Perfil
   modalFullWrapper: { flex: 1, backgroundColor: '#ffffff' },
   modalNavbarHeaderTop: { padding: 16, backgroundColor: '#1e3a8a', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   modalNavbarTitleText: { color: '#ffffff', fontSize: 15, fontWeight: 'bold' },
@@ -746,11 +720,4 @@ const styles = StyleSheet.create({
   mediaSourceActionsColumn: { flex: 1, gap: 8 },
   mediaActionBtn: { backgroundColor: '#f97316', paddingVertical: 8, borderRadius: 6, alignItems: 'center' },
   mediaActionBtnText: { color: '#ffffff', fontSize: 12, fontWeight: 'bold' },
-  genderSelectionFlexRow: { flexDirection: 'row', gap: 10, marginBottom: 6 },
-  genderChoiceChip: { flex: 1, paddingVertical: 10, borderRadius: 6, alignItems: 'center', backgroundColor: '#f1f5f9', borderWidth: 1, borderColor: '#cbd5e1' },
-  genderChoiceChipActive: { backgroundColor: '#f97316', borderColor: '#f97316' },
-  genderChoiceChipText: { color: '#475569', fontWeight: 'bold', fontSize: 13 },
-  genderChoiceChipTextActive: { color: '#ffffff' },
-  profileSubmitActionBtn: { backgroundColor: '#16a34a', paddingVertical: 14, borderRadius: 6, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
-  profileSubmitActionBtnText: { color: '#ffffff', fontWeight: 'bold', fontSize: 14 }
-});
+  genderSelectionFlexRow: { flexDirection: 'row', gap
