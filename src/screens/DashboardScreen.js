@@ -98,7 +98,8 @@ export default function DashboardScreen({
   const [athleteStatus, setAthleteStatus] = useState('TELESPECTADOR');
   const [athletePoints, setAthletePoints] = useState(0);
   const [athleteSteps, setAthleteSteps] = useState(0);
-
+  const [athleteMedals, setAthleteMedals] = useState({ gold: 0, silver: 0, bronze: 0 });
+  
   // ✅ Busca todos os treinos sem filtros de coluna (evita erro 400 / 42703) e filtra com segurança no JS
   useEffect(() => {
     const fetchAthleteStats = async () => {
@@ -132,14 +133,78 @@ export default function DashboardScreen({
 
         setAthletePoints(totalPts);
         setAthleteSteps(totalSteps);
+        // Calcula medalhas (Ouro/Prata/Bronze) nas temporadas encerradas
+        const now = new Date();
+        const getSeasonKey = (dateStr, durationRaw) => {
+          const d = new Date(String(dateStr).includes('T') ? dateStr : `${dateStr}T12:00:00`);
+          if (isNaN(d)) return null;
+          const dur = String(durationRaw || 'mensal').toLowerCase();
+
+          if (dur.includes('seman')) {
+            const startCurrent = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay(), 0, 0, 0, 0);
+            if (d >= startCurrent) return null; // ignora temporada atual
+            const weekStart = new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
+            return `W-${weekStart.getFullYear()}-${weekStart.getMonth() + 1}-${weekStart.getDate()}`;
+          }
+          if (dur.includes('anu')) {
+            if (d.getFullYear() >= now.getFullYear()) return null;
+            return `Y-${d.getFullYear()}`;
+          }
+          // Mensal (padrão)
+          const startCurrentMonth = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+          if (d >= startCurrentMonth) return null;
+          return `M-${d.getFullYear()}-${d.getMonth() + 1}`;
+        };
+
+        const leaguesToCheck =
+          selectedLeagueFilter === 'all'
+            ? (challenges || [])
+            : (challenges || []).filter(c => String(c.id) === String(selectedLeagueFilter));
+
+        let gold = 0;
+        let silver = 0;
+        let bronze = 0;
+
+        leaguesToCheck.forEach((league) => {
+          const duration = league?.rules?.base?.leagueDuration || 'mensal';
+          const seasonsMap = {};
+
+          data.forEach((w) => {
+            const isApproved = String(w.status || '').toLowerCase() === 'approved';
+            const sameLeague = String(w.challenge_id || w.league_id || '') === String(league.id);
+            if (!isApproved || !sameLeague) return;
+
+            const rawDate = w.workout_date || w.date || w.created_at;
+            const sKey = getSeasonKey(rawDate, duration);
+            if (!sKey) return;
+
+            const uid = String(w.user_id || w.athlete_id || '');
+            if (!uid) return;
+            const pts = Number(w.points_computed) || 0;
+
+            if (!seasonsMap[sKey]) seasonsMap[sKey] = {};
+            seasonsMap[sKey][uid] = (seasonsMap[sKey][uid] || 0) + pts;
+          });
+
+          Object.values(seasonsMap).forEach((userTotals) => {
+            const ranking = Object.entries(userTotals)
+              .sort((a, b) => b[1] - a[1]);
+            const pos = ranking.findIndex(([uid]) => uid === String(targetUserId));
+            if (pos === 0) gold += 1;
+            else if (pos === 1) silver += 1;
+            else if (pos === 2) bronze += 1;
+          });
+        });
+
+        setAthleteMedals({ gold, silver, bronze });
       } catch (err) {
         console.log('Erro ao calcular estatísticas do atleta:', err);
       }
     };
 
     fetchAthleteStats();
-  }, [selectedProfileId, currentUser?.id, selectedLeagueFilter]);
-
+  }, [selectedProfileId, currentUser?.id, selectedLeagueFilter, challenges]);
+  
   useEffect(() => {
     const fetchAthleteStatus = async () => {
       const targetUserId = selectedProfileId || currentUser?.id;
@@ -442,15 +507,15 @@ export default function DashboardScreen({
         <View style={styles.medalsBadgeInlineRow}>
           <View style={styles.medalItemCol}>
             <Text style={styles.medalBigEmoji}>🥇</Text>
-            <Text style={styles.medalCounterText}>0 x Ouro</Text>
+            <Text style={styles.medalCounterText}>{athleteMedals.gold} x Ouro</Text>
           </View>
           <View style={styles.medalItemCol}>
             <Text style={styles.medalBigEmoji}>🥈</Text>
-            <Text style={styles.medalCounterText}>0 x Prata</Text>
+            <Text style={styles.medalCounterText}>{athleteMedals.silver} x Prata</Text>
           </View>
           <View style={styles.medalItemCol}>
             <Text style={styles.medalBigEmoji}>🥉</Text>
-            <Text style={styles.medalCounterText}>0 x Bronze</Text>
+            <Text style={styles.medalCounterText}>{athleteMedals.bronze} x Bronze</Text>
           </View>
         </View>
       </View>
