@@ -111,7 +111,7 @@ const [athletePoints, setAthletePoints] = useState(0);
       try {
         let query = supabase
           .from('pending_workouts')
-          .select('activity, km_distance, points_computed, challenge_id')
+          .select('*')
           .eq('user_id', targetUserId)
           .eq('status', 'approved');
 
