@@ -100,7 +100,47 @@ export default function DashboardScreen({
   
 // Status real do atleta na liga (TELESPECTADOR, ATLETA PENDENTE, ATLETA ATIVO)
   const [athleteStatus, setAthleteStatus] = useState('TELESPECTADOR');
+const [athletePoints, setAthletePoints] = useState(0);
+  const [athleteSteps, setAthleteSteps] = useState(0);
 
+  useEffect(() => {
+    const fetchAthleteStats = async () => {
+      const targetUserId = selectedProfileId || currentUser?.id;
+      if (!targetUserId) return;
+
+      try {
+        let query = supabase
+          .from('pending_workouts')
+          .select('activity, km_distance, points_computed, challenge_id')
+          .eq('user_id', targetUserId)
+          .eq('status', 'approved');
+
+        if (selectedLeagueFilter !== 'all') {
+          query = query.eq('challenge_id', selectedLeagueFilter);
+        }
+
+        const { data, error } = await query;
+        if (error || !Array.isArray(data)) return;
+
+        let totalPts = 0;
+        let totalSteps = 0;
+
+        data.forEach((w) => {
+          totalPts += Number(w.points_computed) || 0;
+          if (String(w.activity || '').includes('Passos Diários')) {
+            totalSteps += Number(w.km_distance) || 0;
+          }
+        });
+
+        setAthletePoints(totalPts);
+        setAthleteSteps(totalSteps);
+      } catch (err) {
+        console.log('Erro ao calcular estatísticas do atleta:', err);
+      }
+    };
+
+    fetchAthleteStats();
+  }, [selectedProfileId, currentUser?.id, selectedLeagueFilter]);
   useEffect(() => {
     const fetchAthleteStatus = async () => {
       const targetUserId = selectedProfileId || currentUser?.id;
@@ -431,7 +471,7 @@ export default function DashboardScreen({
       {/* GRADE DE QUADRADOS INFORMATIVOS (ESTILO INSPEÇÃO REQUISITADA) */}
       <View style={styles.quadGridDataWrapperRow}>
         <View style={styles.infoSquareDataBox}>
-          <Text style={styles.squareBigNumberValue}>0</Text>
+          <Text style={styles.squareBigNumberValue}>{athletePoints}</Text>
           <Text style={styles.squareSubLabelLabel}>🏆 PONTOS</Text>
         </View>
 
@@ -441,7 +481,7 @@ export default function DashboardScreen({
         </View>
 
         <View style={styles.infoSquareDataBox}>
-          <Text style={styles.squareBigNumberValue}>0</Text>
+          <Text style={styles.squareBigNumberValue}>{athleteSteps}</Text>
           <Text style={styles.squareSubLabelLabel}>🚶 PASSOS</Text>
         </View>
       </View>
