@@ -1028,6 +1028,9 @@ export default function App() {
         setPhotoEvidence={setPhotoEvidence}
         onSubmit={handleSaveWorkout}
         submitting={workoutSubmitting}
+          challenges={challenges}
+        memberships={memberships}
+        currentUser={currentUser}
       />
                   {/* ⚖️ MODAL ROBUSTO: EVOLUÇÃO DE PESO ATLETA */}
           {isWeightChartModalOpen && (
