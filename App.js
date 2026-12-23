@@ -492,22 +492,45 @@ export default function App() {
 
     setWorkoutSubmitting(true);
     try {
-      const calculatedPoints = calculateWorkoutPoints(selectedActivity, kmInput);
+      const defaultPoints = calculateWorkoutPoints(selectedActivity, kmInput);
 
-      const recordsToInsert = targetLeagueIds.map((leagueId) => ({
-        user_id: currentUser.id,
-        challenge_id: leagueId,
-        user_name: currentUser.name || 'Atleta',
-        user_nickname: currentUser.nickname || '',
-        user_avatar: currentUser.avatar || 'https://picsum.photos',
-        activity: selectedActivity,
-        date: workoutDate,
-        caption: workoutCaption,
-        km_distance: kmInput ? parseFloat(kmInput) : 0,
-        evidence_url: photoEvidence && typeof photoEvidence === 'string' ? photoEvidence : 'https://picsum.photos',
-        points_computed: calculatedPoints,
-        status: 'pending'
-      }));
+      const recordsToInsert = targetLeagueIds.map((leagueId) => {
+        const leagueObj = (challenges || []).find(c => String(c.id) === String(leagueId));
+        let leaguePoints = defaultPoints;
+
+        // Regra específica de Passos Diários por liga:
+        // Se estiver habilitado como atividade, aplica o multiplicador da liga;
+        // Se estiver habilitado APENAS como critério de desempate, zera os pontos do ranking geral.
+        if (selectedActivity.includes('Passos Diários')) {
+          const isActivityEnabled =
+            !leagueObj?.rules?.enabledActivities ||
+            leagueObj.rules.enabledActivities['Passos Diários'] !== false;
+          const multEnabled = !!leagueObj?.rules?.modalidades?.PassosDiarios?.passosMultEnabled;
+          const multValue = parseFloat(leagueObj?.rules?.modalidades?.PassosDiarios?.passosMultValue) || 0;
+          const stepsCount = kmInput ? parseFloat(kmInput) : 0;
+
+          if (isActivityEnabled && multEnabled) {
+            leaguePoints = Math.round(stepsCount * multValue);
+          } else {
+            leaguePoints = 0;
+          }
+        }
+
+        return {
+          user_id: currentUser.id,
+          challenge_id: leagueId,
+          user_name: currentUser.name || 'Atleta',
+          user_nickname: currentUser.nickname || '',
+          user_avatar: currentUser.avatar || 'https://picsum.photos',
+          activity: selectedActivity,
+          date: workoutDate,
+          caption: workoutCaption,
+          km_distance: kmInput ? parseFloat(kmInput) : 0,
+          evidence_url: photoEvidence && typeof photoEvidence === 'string' ? photoEvidence : 'https://picsum.photos',
+          points_computed: leaguePoints,
+          status: 'pending'
+        };
+      });
 
       const { error } = await supabase.from('pending_workouts').insert(recordsToInsert);
 
