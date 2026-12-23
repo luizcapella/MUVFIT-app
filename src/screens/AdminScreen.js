@@ -628,26 +628,59 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
     }
   }
 
-  // 5. FUNÇÃO ORIGINAL MANTIDA: MODERAÇÃO DE TREINOS FISICAIS
+  // 5. MODERAÇÃO DE TREINOS: APROVA E PUBLICA AUTOMATICAMENTE NO FEED
   async function handleModerateWorkout(workoutId, newStatus) {
     try {
+      // Busca os dados completos do treino pendente antes de aprovar
+      const workout = pendingWorkouts?.find(w => w.id === workoutId);
+
       const { error } = await supabase
         .from('pending_workouts')
         .update({ status: newStatus })
         .eq('id', workoutId);
 
       if (error) {
-        alert('Erro ao atualizar status do treino.');
+        alert('Erro ao atualizar status do treino: ' + error.message);
         return;
       }
 
-      alert(newStatus === 'approved' ? 'Treino aprovado com sucesso! 🎉' : 'Treino rejeitado.');
+      // Se foi aprovado, cria automaticamente a postagem no Feed com a foto de evidência
+      if (newStatus === 'approved' && workout) {
+        const userProfile = profiles?.find(p => p.id === workout.user_id);
+
+        const { error: feedError } = await supabase.from('feed_posts').insert([
+          {
+            user_id: workout.user_id,
+            challenge_id: workout.challenge_id,
+            user_name: workout.user_name || userProfile?.full_name || userProfile?.nickname || 'Atleta',
+            user_nickname: workout.user_nickname || userProfile?.nickname || '',
+            user_avatar: workout.user_avatar || userProfile?.avatar_url || 'https://picsum.photos',
+            activity: workout.activity,
+            caption: workout.caption || '',
+            image_url: workout.evidence_url || '',
+            points: workout.points_computed || 0,
+            likes_count: 0
+          }
+        ]);
+
+        if (feedError) {
+          alert('Treino aprovado, mas erro ao publicar no Feed: ' + feedError.message);
+        }
+      }
+
+      alert(
+        newStatus === 'approved'
+          ? 'Treino aprovado e publicado no Feed com sucesso! 🎉'
+          : 'Treino rejeitado.'
+      );
+
       if (setPendingWorkouts) {
         setPendingWorkouts(prev => prev.filter(w => w.id !== workoutId));
       }
       if (fetchDataFromSupabase) await fetchDataFromSupabase();
     } catch (err) {
-      console.log(err);
+      console.log('Erro ao moderar treino:', err);
+      alert('Erro inesperado ao moderar treino.');
     }
   }
 // 6. PRIVILÉGIOS: TORNAR OU REMOVER ADMINISTRADOR DA LIGA
@@ -666,6 +699,9 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
       alert('Erro ao atualizar privilégio: ' + err.message);
     }
   }
+  const leaguePendingWorkouts = (pendingWorkouts || []).filter(
+    w => !adminLeagueId || String(w.challenge_id) === String(adminLeagueId)
+  );
   return (
     <ScrollView contentContainerStyle={styles.container}>
       
@@ -766,7 +802,7 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
               style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14, backgroundColor: '#F8FAFC', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' }}
             >
               <Text style={{ fontSize: 14, fontWeight: '700', color: '#1E3A8A' }}>
-                ⚖️ APROVAÇÃO DE TREINOS ({pendingWorkouts.length})
+                ⚖️ APROVAÇÃO DE TREINOS ({leaguePendingWorkouts.length})
               </Text>
               <Text style={{ fontSize: 12, color: '#64748B', fontWeight: 'bold' }}>
                 {isAdminAprovacaoOpen ? '▲' : '▼'}
@@ -776,12 +812,12 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
             {isAdminAprovacaoOpen && (
               <View style={{ padding: 12, backgroundColor: '#F1F5F9' }}>
                 <ScrollView style={{ maxHeight: 450 }} nestedScrollEnabled={true}>
-                  {pendingWorkouts.length === 0 ? (
+                  {leaguePendingWorkouts.length === 0 ? (
                     <Text style={{ padding: 14, fontSize: 13, color: '#1E3A8A', textAlign: 'center', fontWeight: '700', backgroundColor: '#EFF6FF', borderRadius: 6, borderWidth: 1, borderColor: '#BFDBFE' }}>
                       Não há treinos aguardando validação no momento. Bom descanso!
                     </Text>
                   ) : (
-                    pendingWorkouts.map((workout) => {
+                   leaguePendingWorkouts.map((workout) => {
                       const userProfile = profiles?.find(p => p.id === workout.user_id);
                       return (
                         <View key={workout.id} style={{ backgroundColor: '#FFFFFF', borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1', padding: 14, marginBottom: 12 }}>
