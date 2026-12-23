@@ -3,6 +3,24 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, Share } from 'react-native';
 import { supabase } from '../../supabaseClient';
 
+function getEffectiveInscriptionStatus(liga) {
+  const manual = String(liga?.status_inscription || '').trim().toLowerCase();
+  if (manual === 'aberto') return 'Aberto';
+  if (manual === 'fechado') return 'Fechado';
+
+  const duration = String(liga?.rules?.base?.leagueDuration || 'MENSAL').toUpperCase();
+  const now = new Date();
+
+  if (duration.includes('SEMAN')) {
+    const dow = now.getDay(); // 0 = Domingo, 1 = Segunda, 2 = Terça
+    return dow <= 2 ? 'Aberto' : 'Fechado';
+  }
+  if (duration.includes('ANU')) {
+    return now.getMonth() === 0 ? 'Aberto' : 'Fechado'; // Janeiro
+  }
+  // Mensal (padrão): dias 1 a 5
+  return now.getDate() <= 5 ? 'Aberto' : 'Fechado';
+}
 export default function LigasScreen({ challenges, memberships, currentUser, handleSignOut, fetchDataFromSupabase, setSelectedLeagueFilter }) {
   const [isAdminSectionOpen, setIsAdminSectionOpen] = useState(true);
   const [isParticipantSectionOpen, setIsParticipantSectionOpen] = useState(true);
@@ -295,7 +313,8 @@ export default function LigasScreen({ challenges, memberships, currentUser, hand
             <Text style={styles.emptyText}>Você não administra nenhuma liga atualmente.</Text>
           ) : (
           challenges.filter(c => (c.creator_id === currentUser?.id || c.created_by === currentUser?.id)).map((liga) => {
-              const isOpen = (liga.status_inscription || 'Aberto') === 'Aberto';
+             const effectiveStatus = getEffectiveInscriptionStatus(liga);
+const isOpen = effectiveStatus === 'Aberto';
               return (
                 <View key={liga.id} style={styles.ligaRow}>
                   <View style={styles.ligaMeta}>
@@ -311,7 +330,7 @@ export default function LigasScreen({ challenges, memberships, currentUser, hand
                   <View style={styles.actionRow}>
                     <TouchableOpacity 
                       style={[styles.statusBtn, isOpen ? styles.btnOpen : styles.btnClose]}
-                      onPress={() => handleToggleInscription(liga.id, liga.status_inscription || 'Aberto')}
+                     onPress={() => handleToggleInscription(liga.id, effectiveStatus)}
                     >
                       <Text style={styles.statusBtnText}>{isOpen ? 'Aberto' : 'Fechado'}</Text>
                     </TouchableOpacity>
@@ -410,7 +429,7 @@ export default function LigasScreen({ challenges, memberships, currentUser, hand
             <Text style={styles.emptyText}>Você não está participando de outras ligas ainda.</Text>
           ) : (
             challenges.filter(c => c.creator_id !== currentUser?.id && c.created_by !== currentUser?.id && myMemberships.some(m => String(m.league_id) === String(c.id))).map((liga) => {
-              const isOpen = (liga.status_inscription || 'Aberto') === 'Aberto';
+              const isOpen = getEffectiveInscriptionStatus(liga) === 'Aberto';
               return (
                 <View key={liga.id} style={styles.ligaRow}>
                   <View style={styles.ligaMeta}>
