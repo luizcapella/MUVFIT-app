@@ -40,7 +40,6 @@ export default function App() {
   const [fullNameInput, setFullNameInput] = useState('');
   const [genderInput, setGenderInput] = useState('Masculino');
   const [authSubmitting, setAuthSubmitting] = useState(false);
-
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [editFullName, setEditFullName] = useState('');
   const [editNickname, setEditNickname] = useState('');
@@ -903,23 +902,25 @@ export default function App() {
         />
       )}
           {currentScreen === 'atleta' && (
-            <DashboardScreen
-              currentUser={currentUser}
-              athletePerfScope={athletePerfScope}
-              setAthletePerfScope={setAthletePerfScope}
-              setIsWeightChartModalOpen={setIsWeightChartModalOpen}
-              setNewWeightValueInput={setNewWeightValueInput}
-              setIsModalityRadarModalOpen={setIsModalityRadarModalOpen}
-              setSelectedModalityPeriod={setSelectedModalityPeriod}
-              setIsKmChartModalOpen={setIsKmChartModalOpen}
-              setSelectedKmFilterActivity={setSelectedKmFilterActivity}
-              setSelectedKmPeriod={setSelectedKmPeriod}
-              setIsTimeChartModalOpen={setIsTimeChartModalOpen}
-              setSelectedTimePeriod={setSelectedTimePeriod}
-              fetchDataFromSupabase={fetchDataFromSupabase}
-              selectedProfileId={selectedProfileId}
-            />
-          )}
+        <DashboardScreen
+          currentUser={currentUser}
+          athletePerfScope={athletePerfScope}
+          setAthletePerfScope={setAthletePerfScope}
+          tiebreakers={tiebreakers}
+          setIsWeightChartModalOpen={setIsWeightChartModalOpen}
+          setNewWeightValueInput={setNewWeightValueInput}
+          setIsModalityRadarModalOpen={setIsModalityRadarModalOpen}
+          setSelectedModalityPeriod={setSelectedModalityPeriod}
+          setIsKmChartModalOpen={setIsKmChartModalOpen}
+          setSelectedKmFilterActivity={setSelectedKmFilterActivity}
+          setSelectedKmPeriod={setSelectedKmPeriod}
+          setIsTimeChartModalOpen={setIsTimeChartModalOpen}
+          setSelectedTimePeriod={setSelectedTimePeriod}
+          fetchDataFromSupabase={fetchDataFromSupabase}
+          selectedProfileId={selectedProfileId}
+          challenges={challenges}
+        />
+      )}
 
       {currentScreen === 'ligas' && (
         <LigasScreen
