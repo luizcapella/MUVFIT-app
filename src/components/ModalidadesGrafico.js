@@ -27,7 +27,6 @@ export default function ModalidadesGrafico({
 
   const totalTemporadasRegistradas = temporadasLiga.length > 0 ? temporadasLiga.length : 3;
 
-  // Busca os treinos aprovados do atleta no Supabase ao abrir o modal
   useEffect(() => {
     if (!isOpen) return;
 
@@ -61,7 +60,6 @@ export default function ModalidadesGrafico({
     buscarTreinos();
   }, [isOpen, userId]);
 
-  // Busca as ligas em que o atleta participa (league_memberships + challenges)
   useEffect(() => {
     if (!isOpen) return;
 
@@ -193,4 +191,42 @@ export default function ModalidadesGrafico({
     gradientePizza = fatiasAtivas
       .map((fatia, idx) => {
         const inicio = acumulado;
-        acumulado = idx === fatiasAtivas.length - 1 ? 100 : acumulado + fatia.porcentagem
+        acumulado = idx === fatiasAtivas.length - 1 ? 100 : acumulado + fatia.porcentagem;
+        return `${fatia.cor} ${inicio}% ${acumulado}%`;
+      })
+      .join(', ');
+  }
+
+  return (
+    <Modal transparent={true} visible={isOpen} onRequestClose={onClose} animationType="fade">
+      <View style={{ flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.7)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
+        <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, width: '100%', maxWidth: 420, maxHeight: '92%', padding: 16, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 20 }}>
+          
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#1E3A8A', padding: 12, borderRadius: 8, marginBottom: 12 }}>
+            <Text style={{ fontSize: 15, fontWeight: '700', color: '#FFFFFF' }}>📊 Resumo de Exercícios</Text>
+            <TouchableOpacity onPress={onClose} style={{ padding: 4 }}>
+              <Text style={{ fontSize: 18, fontWeight: '800', color: '#FFFFFF' }}>✕</Text>
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView showsVerticalScrollIndicator={false}>
+            <View style={{ backgroundColor: '#F8FAFC', padding: 8, borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1', marginBottom: 10 }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#1E3A8A', marginBottom: 4 }}>
+                🏅 Liga Selecionada:
+              </Text>
+              <select
+                value={ligaSelecionada}
+                onChange={(e) => setLigaSelecionada(e.target.value)}
+                style={{ width: '100%', height: '32px', borderRadius: '4px', border: '1px solid #CBD5E1', padding: '0 6px', fontSize: '12px', fontWeight: '700', color: '#F97316', backgroundColor: '#FFFFFF', outline: 'none' }}
+              >
+                <option value="all">🌐 Todas as Ligas</option>
+                {(ligasUsuario || []).map((c) => (
+                  <option key={c.id} value={String(c.id)}>
+                    {c.title || 'Liga'}
+                  </option>
+                ))}
+              </select>
+            </View>
+
+            <View style={{ backgroundColor: '#F8FAFC', padding: 8, borderRadius: 8, borderWidth: 1, borderColor: tipoFiltroAtivo === 'meses' ? '#F97316' : '#E2E8F0', marginBottom: 10, opacity: tipoFiltroAtivo === 'meses' ? 1 : 0.6 }}>
+              <TouchableOpacity onPress={() => setTipoFiltroAtivo('
