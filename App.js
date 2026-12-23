@@ -471,54 +471,70 @@ export default function App() {
 
   const [workoutSubmitting, setWorkoutSubmitting] = useState(false);
 
-  async function handleSaveWorkout() {
-      // 🔬 RASTREADOR SUPREMO DE INÍCIO
-  Alert.alert('Dados do Envio', `Atividade: ${selectedActivity}\nFoto: ${photoEvidence ? 'Tem foto' : 'Sem foto'}\nDesafio ID: ${activeChallengeId}`);
+ async function handleSaveWorkout(selectedLeagueIds = []) {
     if (!photoEvidence) {
       Alert.alert('Erro', 'É obrigatório tirar uma foto como evidência do seu exercício!');
       return;
     }
+
+    // Se o modal enviar as ligas selecionadas, usa elas; senão cai no fallback da liga ativa
+    const targetLeagueIds =
+      Array.isArray(selectedLeagueIds) && selectedLeagueIds.length > 0
+        ? selectedLeagueIds
+        : activeChallengeId
+        ? [activeChallengeId]
+        : [];
+
+    if (targetLeagueIds.length === 0) {
+      Alert.alert('Erro', 'Selecione pelo menos uma liga para enviar o treino.');
+      return;
+    }
+
     setWorkoutSubmitting(true);
     try {
       const calculatedPoints = calculateWorkoutPoints(selectedActivity, kmInput);
-                const { error } = await supabase.from('pending_workouts').insert([
-            {
-              user_id: currentUser.id,
-              challenge_id: activeChallengeId,
-              user_name: currentUser.name || 'Atleta',
-              user_nickname: currentUser.nickname || '',
-              user_avatar: currentUser.avatar || 'https://picsum.photos',
-              activity: selectedActivity,
-              date: workoutDate, // 🟢 Alinhado para o nome real da coluna do seu Supabase
-              caption: workoutCaption,
-              km_distance: kmInput ? parseFloat(kmInput) : 0,
-              evidence_url: photoEvidence && typeof photoEvidence === 'string' ? photoEvidence : 'https://picsum.photos',
-              points_computed: calculatedPoints,
-              status: 'pending'
-            }
-          ]);
 
-                if (error) {
-            // 🟢 RASTREADOR: Exibe na tela o erro exato devolvido pelo Supabase
-            Alert.alert('Erro no Banco!', error.message || JSON.stringify(error));
-            return;
-          }
+      const recordsToInsert = targetLeagueIds.map((leagueId) => ({
+        user_id: currentUser.id,
+        challenge_id: leagueId,
+        user_name: currentUser.name || 'Atleta',
+        user_nickname: currentUser.nickname || '',
+        user_avatar: currentUser.avatar || 'https://picsum.photos',
+        activity: selectedActivity,
+        date: workoutDate,
+        caption: workoutCaption,
+        km_distance: kmInput ? parseFloat(kmInput) : 0,
+        evidence_url: photoEvidence && typeof photoEvidence === 'string' ? photoEvidence : 'https://picsum.photos',
+        points_computed: calculatedPoints,
+        status: 'pending'
+      }));
 
-          Alert.alert('Sucesso!', 'Treino enviado com sucesso! Aguardando validação.');
+      const { error } = await supabase.from('pending_workouts').insert(recordsToInsert);
+
+      if (error) {
+        Alert.alert('Erro no Banco!', error.message || JSON.stringify(error));
+        return;
+      }
+
+      Alert.alert(
+        'Sucesso!',
+        targetLeagueIds.length > 1
+          ? `Treino enviado para ${targetLeagueIds.length} ligas! Aguardando validação do Admin.`
+          : 'Treino enviado com sucesso! Aguardando validação.'
+      );
       setWorkoutCaption('');
       setKmInput('');
       setPhotoEvidence(null);
       setIsWorkoutModalOpen(false);
-                if (typeof fetchDataFromSupabase === 'function') {
-            await fetchDataFromSupabase();
-          }
+      if (typeof fetchDataFromSupabase === 'function') {
+        await fetchDataFromSupabase();
+      }
     } catch (err) {
       Alert.alert('Erro Inesperado', 'Não foi possível salvar o seu exercício.');
     } finally {
       setWorkoutSubmitting(false);
     }
   }
-
   async function handleLikePost(postId) {
     try {
       const post = feedPosts.find(p => p.id === postId);
