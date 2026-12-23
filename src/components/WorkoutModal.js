@@ -69,6 +69,35 @@ export default function WorkoutModal({
     })
   );
 
+  // 🎯 Mapeia o nome exibido no dropdown para a chave salva em rules.enabledActivities (dinâmico para todas as modalidades)
+  const getActivityRuleKey = (activityLabel) => {
+    if (!activityLabel) return '';
+    if (activityLabel.includes('Musculação')) return 'Musculação';
+    if (activityLabel.includes('Crossfit')) return 'Crossfit';
+    if (activityLabel.includes('Aeróbico')) return 'Aeróbico';
+    if (activityLabel.includes('Corrida')) return 'Corrida';
+    if (activityLabel.includes('Caminhada')) return 'Caminhada';
+    if (activityLabel.includes('Bike')) return 'Bike';
+    if (activityLabel.includes('Lutas')) return 'Lutas';
+    if (activityLabel.includes('Esportes Coletivos')) return 'Esportes Coletivos';
+    if (activityLabel.includes('Passos Diários')) return 'Passos Diários';
+    return activityLabel;
+  };
+
+  const currentRuleKey = getActivityRuleKey(selectedActivity);
+
+  // Verifica dinamicamente em qualquer liga selecionada se a modalidade atual está desabilitada no Admin
+  const blockedLeagues = selectedLeagueIds
+    .map(id => activeLeagues.find(l => String(l.id) === String(id)))
+    .filter(league => {
+      if (!league) return false;
+      const enabledMap = league.rules?.enabledActivities;
+      return enabledMap && enabledMap[currentRuleKey] === false;
+    });
+
+  const hasBlockedLeague = blockedLeagues.length > 0;
+  const isSubmitDisabled = submitting || !photoEvidence || hasBlockedLeague;
+
   const handleAddLeague = (leagueId) => {
     if (!leagueId) return;
     setSelectedLeagueIds(prev => (prev.includes(leagueId) ? prev : [...prev, leagueId]));
@@ -94,6 +123,9 @@ export default function WorkoutModal({
   const handleConfirmSubmit = () => {
     if (activeLeagues.length > 0 && selectedLeagueIds.length === 0) {
       alert('Selecione pelo menos uma liga para enviar este treino.');
+      return;
+    }
+    if (hasBlockedLeague) {
       return;
     }
     if (onSubmit) {
@@ -168,6 +200,20 @@ export default function WorkoutModal({
                   ? 'Você não está como ATLETA ATIVO em nenhuma liga no momento.'
                   : 'Selecione pelo menos uma liga acima para enviar o treino.'}
               </Text>
+            )}
+
+            {/* ⚠️ AVISO DE MODALIDADE BLOQUEADA EM ALGUMA LIGA SELECIONADA */}
+            {hasBlockedLeague && (
+              <View style={{ marginTop: 8 }}>
+                {blockedLeagues.map(league => (
+                  <Text
+                    key={`blocked-${league.id}`}
+                    style={{ fontSize: 12, color: '#DC2626', fontWeight: '700', marginTop: 2 }}
+                  >
+                    Essa modalidade não está disponível na liga {league.title || league.name || 'Liga'}
+                  </Text>
+                ))}
+              </View>
             )}
           </View>
 
@@ -401,9 +447,12 @@ export default function WorkoutModal({
 
           {/* BOTÃO FINAL DE SALVAR */}
           <TouchableOpacity
-            style={styles.submitBtn}
+            style={[
+              styles.submitBtn,
+              isSubmitDisabled && { backgroundColor: '#94A3B8', opacity: 0.65 }
+            ]}
             onPress={handleConfirmSubmit}
-            disabled={submitting || !photoEvidence}
+            disabled={isSubmitDisabled}
           >
             {submitting ? (
               <ActivityIndicator color="#ffffff" />
