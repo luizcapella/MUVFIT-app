@@ -186,9 +186,8 @@ export default function DashboardScreen({
 
         setAthletePoints(totalPts);
         setAthleteBank(totalBank);
-        setAthleteSteps(totalSteps);;
+        setAthleteSteps(totalSteps);
         // Calcula medalhas (Ouro/Prata/Bronze) nas temporadas encerradas
-        const now = new Date();
         const getSeasonKey = (dateStr, durationRaw) => {
           const d = new Date(String(dateStr).includes('T') ? dateStr : `${dateStr}T12:00:00`);
           if (isNaN(d)) return null;
