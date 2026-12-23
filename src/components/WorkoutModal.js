@@ -38,15 +38,24 @@ export default function WorkoutModal({
   // 🏆 MULTI-SELEÇÃO DE LIGAS ONDE O USUÁRIO É ATLETA ATIVO
   const [selectedLeagueIds, setSelectedLeagueIds] = useState([]);
 
-  const activeLeagues = (challenges || []).filter(challenge =>
-    (memberships || []).some(
-      m =>
-        String(m.league_id) === String(challenge.id) &&
+ const activeLeagues = (challenges || []).filter(challenge =>
+    (memberships || []).some(m => {
+      const idDaLiga = m.league_id ?? m.challenge_id;
+      const statusNormalizado = String(m.status || '').trim().toUpperCase();
+      return (
+        String(idDaLiga) === String(challenge.id) &&
         String(m.user_id) === String(currentUser?.id) &&
-        m.status === 'ATLETA ATIVO'
-    )
+        statusNormalizado === 'ATLETA ATIVO'
+      );
+    })
   );
-
+console.log('DEBUG WorkoutModal:', {
+    challengesQtd: challenges?.length,
+    membershipsQtd: memberships?.length,
+    currentUserId: currentUser?.id,
+    exemploMembership: memberships?.[0],
+    meusVinculos: (memberships || []).filter(m => String(m.user_id) === String(currentUser?.id))
+  });
   const handleAddLeague = (leagueId) => {
     if (!leagueId) return;
     setSelectedLeagueIds(prev => (prev.includes(leagueId) ? prev : [...prev, leagueId]));
