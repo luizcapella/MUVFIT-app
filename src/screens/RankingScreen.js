@@ -126,7 +126,52 @@ const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
 
   const activeSeasonRange =
     seasonOptions.find(o => o.key === selectedSeasonKey) || seasonOptions[0];
+  
+// Calcula automaticamente o Hall da Fama a partir das temporadas encerradas
+  React.useEffect(() => {
+    const closedSeasons = (seasonOptions || []).filter(o => o.key !== 'current');
+    if (closedSeasons.length === 0 || !leagueWorkouts || leagueWorkouts.length === 0) {
+      setHallOfFame([]);
+      return;
+    }
 
+    const winsMap = {};
+
+    closedSeasons.forEach((season) => {
+      const pointsByUser = {};
+
+      leagueWorkouts.forEach((w) => {
+        if (!w?.user_id || !w?.date) return;
+        const wd = new Date(String(w.date).includes('T') ? w.date : `${w.date}T12:00:00`);
+        if (isNaN(wd) || wd < season.start || wd > season.end) return;
+
+        const pts = Number(w.points || w.pts || w.score || 0);
+        if (pts <= 0) return;
+        pointsByUser[w.user_id] = (pointsByUser[w.user_id] || 0) + pts;
+      });
+
+      const entries = Object.entries(pointsByUser).sort((a, b) => b[1] - a[1]);
+      if (entries.length > 0 && entries[0][1] > 0) {
+        const winnerId = entries[0][0];
+        winsMap[winnerId] = (winsMap[winnerId] || 0) + 1;
+      }
+    });
+
+    const rankedWinners = Object.entries(winsMap)
+      .map(([userId, wins]) => {
+        const prof = (profiles || []).find(p => String(p.id) === String(userId));
+        return {
+          user_id: userId,
+          name: prof?.nickname || prof?.full_name || 'Atleta',
+          avatar: prof?.avatar_url || null,
+          wins
+        };
+      })
+      .sort((a, b) => b.wins - a.wins)
+      .slice(0, 3);
+
+    setHallOfFame(rankedWinners);
+  }, [seasonOptions, leagueWorkouts, profiles]);
   React.useEffect(() => {
     setSelectedSeasonKey('current');
   }, [currentLeagueId]);
