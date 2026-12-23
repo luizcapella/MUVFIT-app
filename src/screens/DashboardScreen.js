@@ -99,6 +99,7 @@ export default function DashboardScreen({
   const [athletePoints, setAthletePoints] = useState(0);
   const [athleteSteps, setAthleteSteps] = useState(0);
   const [athleteMedals, setAthleteMedals] = useState({ gold: 0, silver: 0, bronze: 0 });
+  const [athleteBank, setAthleteBank] = useState(0);
   
   // ✅ Busca todos os treinos sem filtros de coluna (evita erro 400 / 42703) e filtra com segurança no JS
   useEffect(() => {
@@ -131,12 +132,12 @@ export default function DashboardScreen({
           if (dur.includes('anu')) {
             return d.getFullYear() === now.getFullYear();
           }
-          // Mensal (padrão)
           const startCurrentMonth = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
           return d >= startCurrentMonth;
         };
 
-        let totalPts = 0;
+        // Agrupa os pontos por liga e por dia para aplicar o Teto Diário
+        const dailyByLeague = {}; // { leagueId: { 'YYYY-MM-DD': somaDosPontos } }
         let totalSteps = 0;
 
         data.forEach((w) => {
@@ -155,13 +156,37 @@ export default function DashboardScreen({
 
           if (!isInCurrentSeason(rawDate, duration)) return;
 
-          totalPts += Number(w.points_computed) || 0;
+          const dayKey = String(rawDate).slice(0, 10);
+          if (!dailyByLeague[leagueId]) dailyByLeague[leagueId] = {};
+          dailyByLeague[leagueId][dayKey] = (dailyByLeague[leagueId][dayKey] || 0) + (Number(w.points_computed) || 0);
+
           if (String(w.activity || '').includes('Passos Diários')) {
             totalSteps += Number(w.km_distance) || 0;
           }
         });
+
+        let totalPts = 0;
+        let totalBank = 0;
+
+        Object.entries(dailyByLeague).forEach(([leagueId, daysMap]) => {
+          const leagueObj = (challenges || []).find(c => String(c.id) === leagueId);
+          const base = leagueObj?.rules?.base || {};
+          const hasCap = Boolean(base.dailyPointsEnabled);
+          const dailyCap = Number(base.dailyPointsMax) || 0;
+
+          Object.values(daysMap).forEach((dayTotal) => {
+            if (hasCap && dailyCap > 0 && dayTotal > dailyCap) {
+              totalPts += dailyCap;
+              totalBank += (dayTotal - dailyCap);
+            } else {
+              totalPts += dayTotal;
+            }
+          });
+        });
+
         setAthletePoints(totalPts);
-        setAthleteSteps(totalSteps);
+        setAthleteBank(totalBank);
+        setAthleteSteps(totalSteps);;
         // Calcula medalhas (Ouro/Prata/Bronze) nas temporadas encerradas
         const now = new Date();
         const getSeasonKey = (dateStr, durationRaw) => {
@@ -557,7 +582,7 @@ export default function DashboardScreen({
         </View>
 
         <View style={styles.infoSquareDataBox}>
-          <Text style={styles.squareBigNumberValue}>0</Text>
+          <Text style={styles.squareBigNumberValue}>{athleteBank}</Text>
           <Text style={styles.squareSubLabelLabel}>🏦 BANCO</Text>
         </View>
 
