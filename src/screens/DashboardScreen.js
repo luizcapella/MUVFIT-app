@@ -113,24 +113,53 @@ export default function DashboardScreen({
 
         if (error || !Array.isArray(data)) return;
 
+        const now = new Date();
+        const isInCurrentSeason = (dateStr, durationRaw) => {
+          const d = new Date(String(dateStr).includes('T') ? dateStr : `${dateStr}T12:00:00`);
+          if (isNaN(d)) return false;
+          const dur = String(durationRaw || 'mensal').toLowerCase();
+
+          if (dur.includes('seman')) {
+            const startCurrentWeek = new Date(
+              now.getFullYear(),
+              now.getMonth(),
+              now.getDate() - now.getDay(),
+              0, 0, 0, 0
+            );
+            return d >= startCurrentWeek;
+          }
+          if (dur.includes('anu')) {
+            return d.getFullYear() === now.getFullYear();
+          }
+          // Mensal (padrão)
+          const startCurrentMonth = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+          return d >= startCurrentMonth;
+        };
+
         let totalPts = 0;
         let totalSteps = 0;
 
         data.forEach((w) => {
           const sameUser = String(w.user_id || w.athlete_id || '') === String(targetUserId);
           const isApproved = String(w.status || '').toLowerCase() === 'approved';
+          const leagueId = String(w.challenge_id || w.league_id || '');
           const sameLeague =
             selectedLeagueFilter === 'all' ||
-            String(w.challenge_id || w.league_id || '') === String(selectedLeagueFilter);
+            leagueId === String(selectedLeagueFilter);
 
-          if (sameUser && isApproved && sameLeague) {
-            totalPts += Number(w.points_computed) || 0;
-            if (String(w.activity || '').includes('Passos Diários')) {
-              totalSteps += Number(w.km_distance) || 0;
-            }
+          if (!sameUser || !isApproved || !sameLeague) return;
+
+          const leagueObj = (challenges || []).find(c => String(c.id) === leagueId);
+          const duration = leagueObj?.rules?.base?.leagueDuration || 'mensal';
+          const rawDate = w.workout_date || w.date || w.created_at;
+
+          if (!isInCurrentSeason(rawDate, duration)) return;
+
+          totalPts += Number(w.points_computed) || 0;
+          if (String(w.activity || '').includes('Passos Diários')) {
+            totalSteps += Number(w.km_distance) || 0;
           }
         });
-
         setAthletePoints(totalPts);
         setAthleteSteps(totalSteps);
         // Calcula medalhas (Ouro/Prata/Bronze) nas temporadas encerradas
