@@ -3,8 +3,6 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, TextInput, ScrollView, ActivityIndicator } from 'react-native';
 import CustomPicker from './CustomPicker';
 import RegrasAtivasPapiro from './RegrasAtivasPapiro';
-import React, { useState, useEffect } from 'react';
-import { supabase } from '../../supabaseClient';
 
 export default function WorkoutModal({
   isOpen,
@@ -40,27 +38,8 @@ export default function WorkoutModal({
   // 🏆 MULTI-SELEÇÃO DE LIGAS ONDE O USUÁRIO É ATLETA ATIVO
   const [selectedLeagueIds, setSelectedLeagueIds] = useState([]);
 
- const [myMemberships, setMyMemberships] = useState(memberships || []);
-
-  useEffect(() => {
-    if (!isOpen || !currentUser?.id) return;
-
-    async function fetchMyActiveLeagues() {
-      const { data, error } = await supabase
-        .from('league_memberships')
-        .select('*')
-        .eq('user_id', currentUser.id);
-
-      if (!error && Array.isArray(data)) {
-        setMyMemberships(data);
-      }
-    }
-
-    fetchMyActiveLeagues();
-  }, [isOpen, currentUser?.id]);
-
-  const activeLeagues = (challenges || []).filter(challenge =>
-    (myMemberships || []).some(m => {
+ const activeLeagues = (challenges || []).filter(challenge =>
+    (memberships || []).some(m => {
       const idDaLiga = m.league_id ?? m.challenge_id;
       const statusNormalizado = String(m.status || '').trim().toUpperCase();
       return (
@@ -70,6 +49,13 @@ export default function WorkoutModal({
       );
     })
   );
+console.log('DEBUG WorkoutModal:', {
+    challengesQtd: challenges?.length,
+    membershipsQtd: memberships?.length,
+    currentUserId: currentUser?.id,
+    exemploMembership: memberships?.[0],
+    meusVinculos: (memberships || []).filter(m => String(m.user_id) === String(currentUser?.id))
+  });
   const handleAddLeague = (leagueId) => {
     if (!leagueId) return;
     setSelectedLeagueIds(prev => (prev.includes(leagueId) ? prev : [...prev, leagueId]));
