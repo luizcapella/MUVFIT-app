@@ -720,4 +720,11 @@ const styles = StyleSheet.create({
   mediaSourceActionsColumn: { flex: 1, gap: 8 },
   mediaActionBtn: { backgroundColor: '#f97316', paddingVertical: 8, borderRadius: 6, alignItems: 'center' },
   mediaActionBtnText: { color: '#ffffff', fontSize: 12, fontWeight: 'bold' },
-  genderSelectionFlexRow: { flexDirection: 'row', gap
+  genderSelectionFlexRow: { flexDirection: 'row', gap: 10, marginBottom: 6 },
+  genderChoiceChip: { flex: 1, paddingVertical: 10, borderRadius: 6, alignItems: 'center', backgroundColor: '#f1f5f9', borderWidth: 1, borderColor: '#cbd5e1' },
+  genderChoiceChipActive: { backgroundColor: '#f97316', borderColor: '#f97316' },
+  genderChoiceChipText: { color: '#475569', fontWeight: 'bold', fontSize: 13 },
+  genderChoiceChipTextActive: { color: '#ffffff' },
+  profileSubmitActionBtn: { backgroundColor: '#16a34a', paddingVertical: 14, borderRadius: 6, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+  profileSubmitActionBtnText: { color: '#ffffff', fontWeight: 'bold', fontSize: 14 }
+});
