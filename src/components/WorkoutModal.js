@@ -154,7 +154,12 @@ const hasBlockedLeague = blockedLeagues.length > 0;
         </View>
 
         <ScrollView contentContainerStyle={styles.scrollContent}>
-          <RegrasAtivasPapiro selectedActivity={selectedActivity} />
+          <RegrasAtivasPapiro
+  selectedActivity={selectedActivity}
+  selectedLeagues={(challenges || []).filter(c =>
+    (selectedLeagueIds || []).some(id => String(id) === String(c.id))
+  )}
+/>
 
           {/* 🎯 SELETOR DE LIGAS ATIVAS (MULTI-SELEÇÃO) */}
           <View style={{ marginBottom: 12, marginTop: 4 }}>
