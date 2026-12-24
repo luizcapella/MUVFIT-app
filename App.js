@@ -488,92 +488,96 @@ export default function App() {
   const [workoutSubmitting, setWorkoutSubmitting] = useState(false);
 
  async function handleSaveWorkout(selectedLeagueIds = []) {
-    if (!photoEvidence) {
-      Alert.alert('Erro', 'É obrigatório tirar uma foto como evidência do seu exercício!');
-      return;
+  const showMsg = (titulo, msg) => {
+    if (Platform.OS === 'web') {
+      window.alert(`${titulo}\n\n${msg}`);
+    } else {
+      Alert.alert(titulo, msg);
     }
+  };
 
-    // Se o modal enviar as ligas selecionadas, usa elas; senão cai no fallback da liga ativa
-    const targetLeagueIds =
-      Array.isArray(selectedLeagueIds) && selectedLeagueIds.length > 0
-        ? selectedLeagueIds
-        : activeChallengeId
-        ? [activeChallengeId]
-        : [];
-
-    if (targetLeagueIds.length === 0) {
-      Alert.alert('Erro', 'Selecione pelo menos uma liga para enviar o treino.');
-      return;
-    }
-
-    setWorkoutSubmitting(true);
-    try {
-      const defaultPoints = calculateWorkoutPoints(selectedActivity, kmInput);
-
-      const recordsToInsert = targetLeagueIds.map((leagueId) => {
-        const leagueObj = (challenges || []).find(c => String(c.id) === String(leagueId));
-        let leaguePoints = defaultPoints;
-
-        // Regra específica de Passos Diários por liga:
-        // Se estiver habilitado como atividade, aplica o multiplicador da liga;
-        // Se estiver habilitado APENAS como critério de desempate, zera os pontos do ranking geral.
-        if (selectedActivity.includes('Passos Diários')) {
-          const isActivityEnabled =
-            !leagueObj?.rules?.enabledActivities ||
-            leagueObj.rules.enabledActivities['Passos Diários'] !== false;
-          const multEnabled = !!leagueObj?.rules?.modalidades?.PassosDiarios?.passosMultEnabled;
-          const multValue = parseFloat(leagueObj?.rules?.modalidades?.PassosDiarios?.passosMultValue) || 0;
-          const stepsCount = kmInput ? parseFloat(kmInput) : 0;
-
-          if (isActivityEnabled && multEnabled) {
-            leaguePoints = Math.round(stepsCount * multValue);
-          } else {
-            leaguePoints = 0;
-          }
-        }
-
-        return {
-          user_id: currentUser.id,
-          challenge_id: leagueId,
-          user_name: currentUser.name || 'Atleta',
-          user_nickname: currentUser.nickname || '',
-          user_avatar: currentUser.avatar || 'https://picsum.photos',
-          activity: selectedActivity,
-          date: workoutDate,
-          caption: workoutCaption,
-          km_distance: kmInput ? parseFloat(kmInput) : 0,
-          evidence_url: photoEvidence && typeof photoEvidence === 'string' ? photoEvidence : 'https://picsum.photos',
-          points_computed: leaguePoints,
-          status: 'pending'
-        };
-      });
-
-      const { error } = await supabase.from('pending_workouts').insert(recordsToInsert);
-
-      if (error) {
-        Alert.alert('Erro no Banco!', error.message || JSON.stringify(error));
-        return;
-      }
-
-      Alert.alert(
-        'Sucesso!',
-        targetLeagueIds.length > 1
-          ? `Treino enviado para ${targetLeagueIds.length} ligas! Aguardando validação do Admin.`
-          : 'Treino enviado com sucesso! Aguardando validação.'
-      );
-      setWorkoutCaption('');
-      setKmInput('');
-      setPhotoEvidence(null);
-      setIsWorkoutModalOpen(false);
-      if (typeof fetchDataFromSupabase === 'function') {
-        await fetchDataFromSupabase();
-      }
-    } catch (err) {
-      Alert.alert('Erro Inesperado', 'Não foi possível salvar o seu exercício.');
-    } finally {
-      setWorkoutSubmitting(false);
-    }
+  if (!photoEvidence) {
+    showMsg('Erro', 'É obrigatório tirar uma foto como evidência do seu exercício!');
+    return;
   }
+
+  const targetLeagueIds =
+    Array.isArray(selectedLeagueIds) && selectedLeagueIds.length > 0
+      ? selectedLeagueIds
+      : activeChallengeId
+      ? [activeChallengeId]
+      : [];
+
+  if (targetLeagueIds.length === 0) {
+    showMsg('Erro', 'Selecione pelo menos uma liga para enviar o treino.');
+    return;
+  }
+
+  setWorkoutSubmitting(true);
+  try {
+    const defaultPoints = calculateWorkoutPoints(selectedActivity, kmInput);
+
+    const recordsToInsert = targetLeagueIds.map((leagueId) => {
+      const leagueObj = (challenges || []).find(c => String(c.id) === String(leagueId));
+      let leaguePoints = defaultPoints;
+
+      if (selectedActivity.includes('Passos Diários')) {
+        const isActivityEnabled =
+          !leagueObj?.rules?.enabledActivities ||
+          leagueObj.rules.enabledActivities['Passos Diários'] !== false;
+        const multEnabled = !!leagueObj?.rules?.modalidades?.PassosDiarios?.passosMultEnabled;
+        const multValue = parseFloat(leagueObj?.rules?.modalidades?.PassosDiarios?.passosMultValue) || 0;
+        const stepsCount = kmInput ? parseFloat(kmInput) : 0;
+
+        if (isActivityEnabled && multEnabled) {
+          leaguePoints = Math.round(stepsCount * multValue);
+        } else {
+          leaguePoints = 0;
+        }
+      }
+
+      return {
+        user_id: currentUser.id,
+        challenge_id: leagueId,
+        user_name: currentUser.name || 'Atleta',
+        user_nickname: currentUser.nickname || '',
+        user_avatar: currentUser.avatar || 'https://picsum.photos/200',
+        activity: selectedActivity,
+        date: workoutDate,
+        caption: workoutCaption,
+        km_distance: kmInput ? parseFloat(kmInput) : 0,
+        evidence_url: photoEvidence && typeof photoEvidence === 'string' ? photoEvidence : 'https://picsum.photos/200',
+        points_computed: leaguePoints,
+        status: 'pending'
+      };
+    });
+
+    const { error } = await supabase.from('pending_workouts').insert(recordsToInsert);
+
+    if (error) {
+      showMsg('Erro no Banco!', error.message || JSON.stringify(error));
+      return;
+    }
+
+    showMsg(
+      'Sucesso!',
+      targetLeagueIds.length > 1
+        ? `Treino enviado para ${targetLeagueIds.length} ligas! Aguardando validação do Admin.`
+        : 'Treino enviado com sucesso! Aguardando validação.'
+    );
+    setWorkoutCaption('');
+    setKmInput('');
+    setPhotoEvidence(null);
+    setIsWorkoutModalOpen(false);
+    if (typeof fetchDataFromSupabase === 'function') {
+      await fetchDataFromSupabase();
+    }
+  } catch (err) {
+    showMsg('Erro Inesperado', err?.message || 'Não foi possível salvar o seu exercício.');
+  } finally {
+    setWorkoutSubmitting(false);
+  }
+}
   async function handleLikePost(postId) {
     try {
       const post = feedPosts.find(p => p.id === postId);
