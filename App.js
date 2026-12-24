@@ -493,7 +493,7 @@ export default function App() {
 
   const [workoutSubmitting, setWorkoutSubmitting] = useState(false);
 
- async function handleSaveWorkout(selectedLeagueIds = []) {
+ async function handleSaveWorkout(selectedLeagueIds = [], workoutMeta = {}) {
   const showMsg = (titulo, msg) => {
     if (Platform.OS === 'web') {
       window.alert(`${titulo}\n\n${msg}`);
@@ -534,7 +534,6 @@ export default function App() {
     .filter((leagueObj) => {
       if (!leagueObj) return false;
 
-      // 1. Se a liga tiver uma data explícita de início da temporada atual
       const inicioTemporada =
         leagueObj.season_start ||
         leagueObj.start_date ||
@@ -546,7 +545,6 @@ export default function App() {
         return workoutDate < inicioTemporada.slice(0, 10);
       }
 
-      // 2. Fallback padrão para temporada mensal: bloqueia mês/ano anterior ao atual
       return mesAnoTreino < mesAnoAtual;
     });
 
@@ -561,6 +559,19 @@ export default function App() {
     return;
   }
 
+  // Extrai os metadados enviados pelo WorkoutModal.js
+  const startTime = workoutMeta?.startTime || `${startHour}:${startMinute}`;
+  const endTime = workoutMeta?.endTime || `${endHour}:${endMinute}`;
+  const durationMinutes = Number(workoutMeta?.durationMinutes) || 0;
+  const photoEvidence2 =
+    workoutMeta?.photoEvidence2 && typeof workoutMeta.photoEvidence2 === 'string'
+      ? workoutMeta.photoEvidence2
+      : null;
+  const photoEvidence3 =
+    workoutMeta?.photoEvidence3 && typeof workoutMeta.photoEvidence3 === 'string'
+      ? workoutMeta.photoEvidence3
+      : null;
+
   setWorkoutSubmitting(true);
   try {
     const defaultPoints = calculateWorkoutPoints(selectedActivity, kmInput);
@@ -569,6 +580,7 @@ export default function App() {
       const leagueObj = (challenges || []).find((c) => String(c.id) === String(leagueId));
       let leaguePoints = defaultPoints;
 
+      // Regra específica de Passos Diários por liga
       if (selectedActivity.includes('Passos Diários')) {
         const isActivityEnabled =
           !leagueObj?.rules?.enabledActivities ||
@@ -584,6 +596,30 @@ export default function App() {
         }
       }
 
+      // 🌅 Cálculo automático do bônus "O Desperta"
+      let bonusDesperta = 0;
+      const despertaEnabled =
+        leagueObj?.rules?.bonus?.despertaEnabled ??
+        leagueObj?.rules?.despertaEnabled ??
+        bonusConfig?.despertaEnabled;
+      const despertaLimit =
+        leagueObj?.rules?.bonus?.despertaLimitTime ||
+        leagueObj?.rules?.despertaLimitTime ||
+        bonusConfig?.despertaLimitTime ||
+        '08:00';
+      const despertaPts =
+        parseFloat(
+          leagueObj?.rules?.bonus?.despertaPts ??
+          leagueObj?.rules?.despertaPts ??
+          bonusConfig?.despertaPts
+        ) || 0;
+
+      if (despertaEnabled && startTime && startTime <= despertaLimit) {
+        bonusDesperta = despertaPts;
+      }
+
+      const totalPoints = leaguePoints + bonusDesperta;
+
       return {
         user_id: currentUser.id,
         challenge_id: leagueId,
@@ -592,10 +628,17 @@ export default function App() {
         user_avatar: currentUser.avatar || 'https://picsum.photos/200',
         activity: selectedActivity,
         date: workoutDate,
+        start_time: startTime,
+        end_time: endTime,
+        duration_minutes: durationMinutes,
         caption: workoutCaption,
         km_distance: kmInput ? parseFloat(kmInput) : 0,
         evidence_url: photoEvidence && typeof photoEvidence === 'string' ? photoEvidence : 'https://picsum.photos/200',
-        points_computed: leaguePoints,
+        evidence_url_2: photoEvidence2,
+        evidence_url_3: photoEvidence3,
+        bonus_desperta: bonusDesperta,
+        bonus_inquebravel: 0,
+        points_computed: totalPoints,
         status: 'pending'
       };
     });
