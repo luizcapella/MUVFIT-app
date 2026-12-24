@@ -138,7 +138,13 @@ const hasBlockedLeague = blockedLeagues.length > 0;
       return;
     }
     if (onSubmit) {
-      onSubmit(selectedLeagueIds);
+      onSubmit(selectedLeagueIds, {
+        startTime: `${startHour}:${startMinute}`,
+        endTime: `${endHour}:${endMinute}`,
+        durationMinutes: calcularTempoTotal(),
+        photoEvidence2,
+        photoEvidence3,
+      });
     }
   };
 
