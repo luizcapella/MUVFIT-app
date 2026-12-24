@@ -656,21 +656,20 @@ export default function App() {
         }
       }
 
-      // 🌅 Cálculo automático do bônus "O Desperta"
+      // 🌅 Cálculo automático do bônus "O Desperta" (lendo rules.base do AdminScreen)
       let bonusDesperta = 0;
+      const baseRules = leagueObj?.rules?.base || {};
       const despertaEnabled =
+        baseRules.bonusDespertaEnabled ??
         leagueObj?.rules?.bonus?.despertaEnabled ??
-        leagueObj?.rules?.despertaEnabled ??
         bonusConfig?.despertaEnabled;
-      const despertaLimit =
-        leagueObj?.rules?.bonus?.despertaLimitTime ||
-        leagueObj?.rules?.despertaLimitTime ||
-        bonusConfig?.despertaLimitTime ||
-        '08:00';
+      const despertaHour = baseRules.bonusDespertaHour || '05';
+      const despertaMin = baseRules.bonusDespertaMin || '00';
+      const despertaLimit = `${String(despertaHour).padStart(2, '0')}:${String(despertaMin).padStart(2, '0')}`;
       const despertaPts =
         parseFloat(
+          baseRules.bonusDespertaPoints ??
           leagueObj?.rules?.bonus?.despertaPts ??
-          leagueObj?.rules?.despertaPts ??
           bonusConfig?.despertaPts
         ) || 0;
 
@@ -678,7 +677,34 @@ export default function App() {
         bonusDesperta = despertaPts;
       }
 
-      const totalPoints = leaguePoints + bonusDesperta;
+      // 🔥 Cálculo automático do bônus "O Inquebrável" (lendo rules.base do AdminScreen)
+      let bonusInquebravel = 0;
+      const inquebravelEnabled =
+        baseRules.bonusInquebravelEnabled ??
+        leagueObj?.rules?.bonus?.inquebravelEnabled ??
+        bonusConfig?.inquebravelEnabled;
+      const inquebravelDays =
+        parseInt(
+          baseRules.bonusInquebravelDays ??
+          leagueObj?.rules?.bonus?.inquebravelDays ??
+          bonusConfig?.inquebravelDays,
+          10
+        ) || 0;
+      const inquebravelPts =
+        parseFloat(
+          baseRules.bonusInquebravelPoints ??
+          leagueObj?.rules?.bonus?.inquebravelPts ??
+          bonusConfig?.inquebravelPts
+        ) || 0;
+
+      if (inquebravelEnabled && inquebravelDays > 0 && inquebravelPts > 0) {
+        const diasSeguidos = calcularDiasSeguidos(leagueId, workoutDate);
+        if (diasSeguidos > 0 && diasSeguidos % inquebravelDays === 0) {
+          bonusInquebravel = inquebravelPts;
+        }
+      }
+
+      const totalPoints = leaguePoints + bonusDesperta + bonusInquebravel;
 
       return {
         user_id: currentUser.id,
@@ -697,7 +723,7 @@ export default function App() {
         evidence_url_2: photoEvidence2,
         evidence_url_3: photoEvidence3,
         bonus_desperta: bonusDesperta,
-        bonus_inquebravel: 0,
+        bonus_inquebravel: bonusInquebravel,
         points_computed: totalPoints,
         status: 'pending'
       };
