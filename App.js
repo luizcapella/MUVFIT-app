@@ -471,6 +471,12 @@ export default function App() {
       if (membersData) setMemberships(membersData);
       const { data: feedData } = await supabase.from('feed_posts').select('*');
       if (feedData) setFeedPosts(feedData);
+      const { data: pendingData, error: pendingError } = await supabase
+        .from('pending_workouts')
+        .select('*')
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false });
+      if (!pendingError && pendingData) setPendingWorkouts(pendingData);
     } catch (err) {
       console.log('Erro ao carregar do Supabase:', err);
     }
