@@ -27,7 +27,6 @@ export default function TempoAtividadeGrafico({
 
   const totalTemporadasRegistradas = temporadasLiga.length > 0 ? temporadasLiga.length : 3;
 
-  // Busca os treinos aprovados do atleta no Supabase ao abrir o modal
   useEffect(() => {
     if (!isOpen) return;
 
@@ -61,7 +60,6 @@ export default function TempoAtividadeGrafico({
     buscarTreinos();
   }, [isOpen, userId]);
 
-  // Busca as ligas em que o atleta participa (league_memberships + challenges)
   useEffect(() => {
     if (!isOpen) return;
 
@@ -137,7 +135,6 @@ export default function TempoAtividadeGrafico({
 
   const obterMinutos = (t) => parseInt(t.duration_minutes ?? t.duration ?? 0, 10) || 0;
 
-  // Filtragem estrita dos treinos aprovados (ignorando Passos Diários)
   const treinosFiltrados = treinosCarregados.filter((t) => {
     const activity = String(t.activity || '');
     const minutos = obterMinutos(t);
@@ -159,7 +156,6 @@ export default function TempoAtividadeGrafico({
   const minsRestantes = totalMinutosGeral % 60;
   const resumoFormatado = horas > 0 ? `${totalMinutosGeral} min (${horas}h ${minsRestantes}min)` : `${totalMinutosGeral} min`;
 
-  // Gráfico inteligente: por mês quando há intervalo de vários meses, ou por semanas com datas reais quando é 1 mês só
   const mesInicio = parseInt(mesDe, 10);
   const mesFim = parseInt(mesAte, 10);
   const exibirPorMes = mesFim > mesInicio;
@@ -206,7 +202,6 @@ export default function TempoAtividadeGrafico({
       <View style={{ flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.7)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
         <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, width: '100%', maxWidth: 420, maxHeight: '92%', padding: 16, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 20 }}>
           
-          {/* CABEÇALHO */}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#2563EB', padding: 12, borderRadius: 8, marginBottom: 12 }}>
             <Text style={{ fontSize: 15, fontWeight: '700', color: '#FFFFFF' }}>⏱️ Tempo de Atividade</Text>
             <TouchableOpacity onPress={onClose} style={{ padding: 4 }}>
@@ -215,7 +210,6 @@ export default function TempoAtividadeGrafico({
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false}>
-            {/* SELETOR DE LIGA */}
             <View style={{ backgroundColor: '#F8FAFC', padding: 8, borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1', marginBottom: 10 }}>
               <Text style={{ fontSize: 11, fontWeight: '700', color: '#1E3A8A', marginBottom: 4 }}>
                 🏅 Liga Selecionada:
@@ -234,7 +228,6 @@ export default function TempoAtividadeGrafico({
               </select>
             </View>
 
-            {/* FILTRO 1: POR MÊS / ANO PERSONALIZADO */}
             <View style={{ backgroundColor: '#F8FAFC', padding: 8, borderRadius: 8, borderWidth: 1, borderColor: tipoFiltroAtivo === 'meses' ? '#F97316' : '#E2E8F0', marginBottom: 10, opacity: tipoFiltroAtivo === 'meses' ? 1 : 0.6 }}>
               <TouchableOpacity onPress={() => setTipoFiltroAtivo('meses')} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
                 <View style={{ width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: '#1E3A8A', justifyContent: 'center', alignItems: 'center', marginRight: 8, backgroundColor: '#FFFFFF' }}>
@@ -256,7 +249,6 @@ export default function TempoAtividadeGrafico({
               </View>
             </View>
 
-            {/* FILTRO 2: POR TEMPORADA DA LIGA */}
             <View style={{ backgroundColor: '#F8FAFC', padding: 8, borderRadius: 8, borderWidth: 1, borderColor: tipoFiltroAtivo === 'temporada' ? '#1E3A8A' : '#E2E8F0', marginBottom: 12, opacity: tipoFiltroAtivo === 'temporada' ? 1 : 0.6 }}>
               <TouchableOpacity onPress={() => setTipoFiltroAtivo('temporada')} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
                 <View style={{ width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: '#1E3A8A', justifyContent: 'center', alignItems: 'center', marginRight: 8, backgroundColor: '#FFFFFF' }}>
@@ -269,18 +261,46 @@ export default function TempoAtividadeGrafico({
               </select>
             </View>
 
-            {/* BOX RESUMO EM MINUTOS */}
             <View style={{ backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#BFDBFE', padding: 8, borderRadius: 8, alignItems: 'center', marginBottom: 14 }}>
               <Text style={{ fontSize: 14, color: '#1E3A8A', fontWeight: '800' }}>
                 {carregando ? 'Calculando...' : `Total: ${resumoFormatado}`}
               </Text>
             </View>
 
-            {/* INTERFACE GRÁFICA */}
             <Text style={{ fontSize: 11, fontWeight: '700', color: '#475569', textAlign: 'center', marginBottom: 6 }}>
               {exibirPorMes ? 'Minutos por Mês' : `Minutos por Período (${NOMES_MESES_COMPLETOS[mesInicio - 1]})`}
             </Text>
             <ScrollView horizontal={true} showsHorizontalScrollIndicator={false}>
               <View style={{ minWidth: 340, height: 130, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', borderBottomWidth: 2, borderBottomColor: '#CBD5E1', paddingBottom: 2, marginBottom: 6, gap: 6 }}>
                 {barrasGrafico.map((barra, idx) => {
-                  const alturaPercentual = (barra.minutos / maiorMinutoDaLista) *
+                  const alturaPercentual = (barra.minutos / maiorMinutoDaLista) * 80;
+                  return (
+                    <View key={`t-bar-${idx}`} style={{ alignItems: 'center', minWidth: exibirPorMes ? 32 : 60, height: '100%', justifyContent: 'flex-end' }}>
+                      {barra.minutos > 0 && (
+                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#1E3A8A', marginBottom: 2 }}>
+                          {barra.minutos}
+                        </Text>
+                      )}
+                      <View
+                        style={{
+                          width: exibirPorMes ? 20 : 38,
+                          height: `${barra.minutos > 0 ? Math.max(alturaPercentual, 6) : 4}%`,
+                          backgroundColor: barra.minutos > 0 ? barra.cor : '#E2E8F0',
+                          borderRadius: 4
+                        }}
+                      />
+                      <Text style={{ fontSize: 10, color: '#64748B', fontWeight: '700', marginTop: 4 }}>
+                        {barra.label}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            </ScrollView>
+          </ScrollView>
+
+        </View>
+      </View>
+    </Modal>
+  );
+}
