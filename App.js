@@ -608,14 +608,23 @@ export default function App() {
       return streak;
     };
 
-// Função que calcula os pontos base de TODAS as modalidades lendo exatamente as regras do AdminScreen
+// Função que calcula os pontos base de TODAS as modalidades (lendo exatamente rules.modalidades)
     const calcularPontosModalidade = (leagueObj, activityName, mins, km) => {
       const rules = leagueObj?.rules;
-      if (!rules?.modalidades) return 0;
+      if (!rules?.modalidades) {
+        console.log('⚠️ rules.modalidades ausente em leagueObj:', leagueObj);
+        return 0;
+      }
 
       const enabledMap = rules.enabledActivities || {};
       const m = rules.modalidades;
-      const nome = String(activityName || '');
+      const normalizar = (txt) =>
+        String(txt || '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase();
+
+      const nome = normalizar(activityName);
       const tempo = Number(mins) || 0;
       const dist = Number(km) || 0;
 
@@ -626,13 +635,13 @@ export default function App() {
           const pts = parseFloat(step.pts) || 0;
           const v1 = parseFloat(step.t1 ?? step.k1) || 0;
           const v2 = parseFloat(step.t2 ?? step.k2) || 0;
-          const type = String(step.type || '').toLowerCase();
+          const type = normalizar(step.type);
 
           if (type.includes('entre') && valor >= v1 && valor <= v2) {
             if (pts > maxPts) maxPts = pts;
-          } else if (type.includes('acima') && valor >= v1) {
+          } else if ((type.includes('acima') || type.includes('maior')) && valor >= v1) {
             if (pts > maxPts) maxPts = pts;
-          } else if (type.includes('abaixo') && valor <= v1) {
+          } else if ((type.includes('abaixo') || type.includes('menor')) && valor <= v1) {
             if (pts > maxPts) maxPts = pts;
           }
         }
@@ -649,7 +658,7 @@ export default function App() {
         return 0;
       };
 
-      if (nome.includes('Musculação')) {
+      if (nome.includes('musculacao')) {
         if (enabledMap['Musculação'] === false || !m.Musculacao) return 0;
         const c = m.Musculacao;
         let pts = 0;
@@ -658,7 +667,7 @@ export default function App() {
         return pts;
       }
 
-      if (nome.includes('Crossfit') || nome.includes('Funcional')) {
+      if (nome.includes('crossfit') || nome.includes('funcional')) {
         if (enabledMap['Crossfit'] === false || !m.Crossfit) return 0;
         const c = m.Crossfit;
         let pts = 0;
@@ -667,7 +676,7 @@ export default function App() {
         return pts;
       }
 
-      if (nome.includes('Aeróbico')) {
+      if (nome.includes('aerobico')) {
         if (enabledMap['Aeróbico'] === false || !m.Aerobico) return 0;
         const c = m.Aerobico;
         let pts = 0;
@@ -676,7 +685,7 @@ export default function App() {
         return pts;
       }
 
-      if (nome.includes('Corrida')) {
+      if (nome.includes('corrida')) {
         if (enabledMap['Corrida'] === false || !m.Corrida) return 0;
         const c = m.Corrida;
         let pts = 0;
@@ -687,7 +696,7 @@ export default function App() {
         return pts;
       }
 
-      if (nome.includes('Caminhada')) {
+      if (nome.includes('caminhada')) {
         if (enabledMap['Caminhada'] === false || !m.Caminhada) return 0;
         const c = m.Caminhada;
         let pts = 0;
@@ -698,7 +707,7 @@ export default function App() {
         return pts;
       }
 
-      if (nome.includes('Bike') || nome.includes('Ciclismo')) {
+      if (nome.includes('bike') || nome.includes('ciclismo')) {
         if (enabledMap['Bike'] === false || !m.Bike) return 0;
         const c = m.Bike;
         let pts = 0;
@@ -709,19 +718,19 @@ export default function App() {
         return pts;
       }
 
-      if (nome.includes('Lutas')) {
+      if (nome.includes('lutas') || nome.includes('individual') || nome.includes('individuais')) {
         if (enabledMap['Lutas'] === false || !m.Lutas) return 0;
         const c = m.Lutas;
         return avaliarProporcional(c.lutasTempoMinEnabled, c.lutasTempoMinMinutes, c.lutasTempoMinPoints, tempo);
       }
 
-      if (nome.includes('Esportes Coletivos')) {
+      if (nome.includes('coletivo') || nome.includes('futebol') || nome.includes('volei') || nome.includes('basquete')) {
         if (enabledMap['Esportes Coletivos'] === false || !m.EsportesColetivos) return 0;
         const c = m.EsportesColetivos;
         return avaliarProporcional(c.coletivosTempoMinEnabled, c.coletivosTempoMinMinutes, c.coletivosTempoMinPoints, tempo);
       }
 
-      if (nome.includes('Passos Diários')) {
+      if (nome.includes('passos')) {
         if (enabledMap['Passos Diários'] === false || !m.PassosDiarios?.passosMultEnabled) return 0;
         const multValue = parseFloat(m.PassosDiarios.passosMultValue) || 0;
         return Math.round(dist * multValue);
@@ -729,9 +738,6 @@ export default function App() {
 
       return 0;
     };
-    
-    const recordsToInsert = targetLeagueIds.map((leagueId) => {
-      const leagueObj = (challenges || []).find((c) => String(c.id) === String(leagueId));
     let leaguePoints = calcularPontosModalidade(
         leagueObj,
         selectedActivity,
