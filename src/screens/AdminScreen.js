@@ -854,6 +854,11 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
                 🌅 Bônus O Desperta: +{workout.bonus_desperta} pts
               </Text>
             ) : null}
+              {Number(workout.bonus_inquebravel) > 0 ? (
+              <Text style={{ fontSize: 13, color: '#EA580C', fontWeight: 'bold' }}>
+                🔥 Bônus O Inquebrável: +{workout.bonus_inquebravel} pts
+              </Text>
+            ) : null}
             <Text style={{ fontSize: 13, color: '#1E3A8A', fontWeight: 'bold', marginTop: 4 }}>
               🏆 Pontuação que o treino vai valer: {workout.points_computed || 0} pts
             </Text>
