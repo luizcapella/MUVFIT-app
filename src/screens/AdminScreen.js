@@ -828,18 +828,36 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
                             <Text style={{ fontSize: 14, fontWeight: '800', color: '#1E3A8A' }}>{userProfile?.nickname || workout.user_id.substring(0, 8)}</Text>
                           </View>
 
-                          {/* 2. DADOS DO TREINO EFETUADO */}
-                          <View style={{ gap: 4, marginBottom: 12 }}>
-                            <Text style={{ fontSize: 13, color: '#334155', fontWeight: '600' }}>🔹 Treino efetuado: <Text style={{ fontWeight: 'normal' }}>{workout.activity}</Text></Text>
-                            <Text style={{ fontSize: 13, color: '#334155', fontWeight: '600' }}>📅 Data de registro do treino: <Text style={{ fontWeight: 'normal' }}>{workout.date || 'Não informada'}</Text></Text>
-                            <Text style={{ fontSize: 13, color: '#334155', fontWeight: '600' }}>⏱️ Tempo de registro do treino: <Text style={{ fontWeight: 'normal' }}>{workout.duration || 0} minutos</Text></Text>
-                            {workout.km_distance && (
-                              <Text style={{ fontSize: 13, color: '#334155', fontWeight: '600' }}>📏 Distância Percorrida registrada: <Text style={{ fontWeight: 'normal' }}>{workout.km_distance} KM</Text></Text>
-                            )}
-                            <Text style={{ fontSize: 13, color: '#1E3A8A', fontWeight: 'bold', marginTop: 4 }}>
-                              🏆 Pontuação que o treino vai valer: {workout.points_computed || 0} pts
-                            </Text>
-                          </View>
+                         {/* 2. DADOS DO TREINO EFETUADO */}
+          <View style={{ gap: 4, marginBottom: 12 }}>
+            <Text style={{ fontSize: 13, color: '#334155', fontWeight: '600' }}>
+              🔹 Treino efetuado: <Text style={{ fontWeight: 'bold' }}>{workout.activity}</Text>
+            </Text>
+            <Text style={{ fontSize: 13, color: '#334155', fontWeight: '600' }}>
+              📅 Data de registro do treino: <Text style={{ fontWeight: 'bold' }}>{workout.date}</Text>
+            </Text>
+            {(workout.start_time || workout.end_time) ? (
+              <Text style={{ fontSize: 13, color: '#334155', fontWeight: '600' }}>
+                ⏰ Horário: <Text style={{ fontWeight: 'bold' }}>{workout.start_time || '--:--'} às {workout.end_time || '--:--'}</Text>
+              </Text>
+            ) : null}
+            <Text style={{ fontSize: 13, color: '#334155', fontWeight: '600' }}>
+              ⏱️ Tempo de registro do treino: <Text style={{ fontWeight: 'bold' }}>{workout.duration_minutes || 0} minutos</Text>
+            </Text>
+            {Number(workout.km_distance) > 0 ? (
+              <Text style={{ fontSize: 13, color: '#334155', fontWeight: '600' }}>
+                📏 Distância Percorrida registrada: <Text style={{ fontWeight: 'bold' }}>{workout.km_distance} km</Text>
+              </Text>
+            ) : null}
+            {Number(workout.bonus_desperta) > 0 ? (
+              <Text style={{ fontSize: 13, color: '#16A34A', fontWeight: 'bold' }}>
+                🌅 Bônus O Desperta: +{workout.bonus_desperta} pts
+              </Text>
+            ) : null}
+            <Text style={{ fontSize: 13, color: '#1E3A8A', fontWeight: 'bold', marginTop: 4 }}>
+              🏆 Pontuação que o treino vai valer: {workout.points_computed || 0} pts
+            </Text>
+          </View>
 
                           {/* 3. FOTOS DE EVIDÊNCIAS REGISTRADAS */}
                           <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569', marginBottom: 6 }}>📸 Fotos de Evidências:</Text>
