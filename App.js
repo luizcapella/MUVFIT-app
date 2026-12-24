@@ -608,9 +608,136 @@ export default function App() {
       return streak;
     };
 
+// Função que calcula os pontos base de TODAS as modalidades lendo exatamente as regras do AdminScreen
+    const calcularPontosModalidade = (leagueObj, activityName, mins, km) => {
+      const rules = leagueObj?.rules;
+      if (!rules?.modalidades) return 0;
+
+      const enabledMap = rules.enabledActivities || {};
+      const m = rules.modalidades;
+      const nome = String(activityName || '');
+      const tempo = Number(mins) || 0;
+      const dist = Number(km) || 0;
+
+      const avaliarSteps = (stepsList, valor) => {
+        if (!Array.isArray(stepsList)) return 0;
+        let maxPts = 0;
+        for (const step of stepsList) {
+          const pts = parseFloat(step.pts) || 0;
+          const v1 = parseFloat(step.t1 ?? step.k1) || 0;
+          const v2 = parseFloat(step.t2 ?? step.k2) || 0;
+          const type = String(step.type || '').toLowerCase();
+
+          if (type.includes('entre') && valor >= v1 && valor <= v2) {
+            if (pts > maxPts) maxPts = pts;
+          } else if (type.includes('acima') && valor >= v1) {
+            if (pts > maxPts) maxPts = pts;
+          } else if (type.includes('abaixo') && valor <= v1) {
+            if (pts > maxPts) maxPts = pts;
+          }
+        }
+        return maxPts;
+      };
+
+      const avaliarProporcional = (enabled, minVal, basePts, valor) => {
+        if (!enabled) return 0;
+        const minimo = parseFloat(minVal) || 0;
+        const pontos = parseFloat(basePts) || 0;
+        if (minimo > 0 && valor >= minimo) {
+          return Math.round((valor / minimo) * pontos);
+        }
+        return 0;
+      };
+
+      if (nome.includes('Musculação')) {
+        if (enabledMap['Musculação'] === false || !m.Musculacao) return 0;
+        const c = m.Musculacao;
+        let pts = 0;
+        if (c.muscTempoMinEnabled) pts = Math.max(pts, avaliarProporcional(true, c.muscTempoMinMinutes, c.muscTempoMinPoints, tempo));
+        if (c.muscStepEnabled) pts = Math.max(pts, avaliarSteps(c.muscStepsList, tempo));
+        return pts;
+      }
+
+      if (nome.includes('Crossfit') || nome.includes('Funcional')) {
+        if (enabledMap['Crossfit'] === false || !m.Crossfit) return 0;
+        const c = m.Crossfit;
+        let pts = 0;
+        if (c.crossTempoMinEnabled) pts = Math.max(pts, avaliarProporcional(true, c.crossTempoMinMinutes, c.crossTempoMinPoints, tempo));
+        if (c.crossStepEnabled) pts = Math.max(pts, avaliarSteps(c.crossStepsList, tempo));
+        return pts;
+      }
+
+      if (nome.includes('Aeróbico')) {
+        if (enabledMap['Aeróbico'] === false || !m.Aerobico) return 0;
+        const c = m.Aerobico;
+        let pts = 0;
+        if (c.aeroTempoMinEnabled) pts = Math.max(pts, avaliarProporcional(true, c.aeroTempoMinMinutes, c.aeroTempoMinPoints, tempo));
+        if (c.aeroStepEnabled) pts = Math.max(pts, avaliarSteps(c.aeroStepsList, tempo));
+        return pts;
+      }
+
+      if (nome.includes('Corrida')) {
+        if (enabledMap['Corrida'] === false || !m.Corrida) return 0;
+        const c = m.Corrida;
+        let pts = 0;
+        if (c.corrTempoMinEnabled) pts = Math.max(pts, avaliarProporcional(true, c.corrTempoMinMinutes, c.corrTempoMinPoints, tempo));
+        if (c.corrStepTempoEnabled) pts = Math.max(pts, avaliarSteps(c.corrTimeStepsList, tempo));
+        if (c.corrKmMinEnabled) pts = Math.max(pts, avaliarProporcional(true, c.corrKmMinDistance, c.corrKmMinPoints, dist));
+        if (c.corrStepKmEnabled) pts = Math.max(pts, avaliarSteps(c.corrKmStepsList, dist));
+        return pts;
+      }
+
+      if (nome.includes('Caminhada')) {
+        if (enabledMap['Caminhada'] === false || !m.Caminhada) return 0;
+        const c = m.Caminhada;
+        let pts = 0;
+        if (c.camiTempoMinEnabled) pts = Math.max(pts, avaliarProporcional(true, c.camiTempoMinMinutes, c.camiTempoMinPoints, tempo));
+        if (c.camiStepTempoEnabled) pts = Math.max(pts, avaliarSteps(c.camiTimeStepsList, tempo));
+        if (c.camiKmMinEnabled) pts = Math.max(pts, avaliarProporcional(true, c.camiKmMinDistance, c.camiKmMinPoints, dist));
+        if (c.camiStepKmEnabled) pts = Math.max(pts, avaliarSteps(c.camiKmStepsList, dist));
+        return pts;
+      }
+
+      if (nome.includes('Bike') || nome.includes('Ciclismo')) {
+        if (enabledMap['Bike'] === false || !m.Bike) return 0;
+        const c = m.Bike;
+        let pts = 0;
+        if (c.bikeTempoMinEnabled) pts = Math.max(pts, avaliarProporcional(true, c.bikeTempoMinMinutes, c.bikeTempoMinPoints, tempo));
+        if (c.bikeStepTempoEnabled) pts = Math.max(pts, avaliarSteps(c.bikeTimeStepsList, tempo));
+        if (c.bikeKmMinEnabled) pts = Math.max(pts, avaliarProporcional(true, c.bikeKmMinDistance, c.bikeKmMinPoints, dist));
+        if (c.bikeStepKmEnabled) pts = Math.max(pts, avaliarSteps(c.bikeKmStepsList, dist));
+        return pts;
+      }
+
+      if (nome.includes('Lutas')) {
+        if (enabledMap['Lutas'] === false || !m.Lutas) return 0;
+        const c = m.Lutas;
+        return avaliarProporcional(c.lutasTempoMinEnabled, c.lutasTempoMinMinutes, c.lutasTempoMinPoints, tempo);
+      }
+
+      if (nome.includes('Esportes Coletivos')) {
+        if (enabledMap['Esportes Coletivos'] === false || !m.EsportesColetivos) return 0;
+        const c = m.EsportesColetivos;
+        return avaliarProporcional(c.coletivosTempoMinEnabled, c.coletivosTempoMinMinutes, c.coletivosTempoMinPoints, tempo);
+      }
+
+      if (nome.includes('Passos Diários')) {
+        if (enabledMap['Passos Diários'] === false || !m.PassosDiarios?.passosMultEnabled) return 0;
+        const multValue = parseFloat(m.PassosDiarios.passosMultValue) || 0;
+        return Math.round(dist * multValue);
+      }
+
+      return 0;
+    };
+    
     const recordsToInsert = targetLeagueIds.map((leagueId) => {
       const leagueObj = (challenges || []).find((c) => String(c.id) === String(leagueId));
-      let leaguePoints = defaultPoints;
+    let leaguePoints = calcularPontosModalidade(
+        leagueObj,
+        selectedActivity,
+        durationMinutes,
+        kmInput ? parseFloat(kmInput) : 0
+      );
 
       // Regra específica de Passos Diários por liga
       if (selectedActivity.includes('Passos Diários')) {
