@@ -282,31 +282,23 @@ export default function ModalidadesGrafico({
                 style={{
                   width: '160px',
                   height: '160px',
-                  {barrasGrafico.map((barra, idx) => {
-                  const alturaPercentual = (barra.minutos / maiorMinutoDaLista) * 80;
-                  return (
-                    <View key={`t-bar-${idx}`} style={{ alignItems: 'center', minWidth: exibirPorMes ? 32 : 60, height: '100%', justifyContent: 'flex-end' }}>
-                      {barra.minutos > 0 && (
-                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#1E3A8A', marginBottom: 2 }}>
-                          {barra.minutos}
-                        </Text>
-                      )}
-                      <View
-                        style={{
-                          width: exibirPorMes ? 20 : 38,
-                          height: `${barra.minutos > 0 ? Math.max(alturaPercentual, 6) : 4}%`,
-                          backgroundColor: barra.minutos > 0 ? barra.cor : '#E2E8F0',
-                          borderRadius: 4
-                        }}
-                      />
-                      <Text style={{ fontSize: 10, color: '#64748B', fontWeight: '700', marginTop: 4 }}>
-                        {barra.label}
-                      </Text>
-                    </View>
-                  );
-                })}
-              </View>
-            </ScrollView>
+                  borderRadius: '50%',
+                  backgroundImage: `conic-gradient(${gradientePizza})`,
+                  boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.05), 0 4px 6px -1px rgba(0,0,0,0.1)'
+                }}
+              />
+            </View>
+
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 4 }}>
+              {distribuicaoPraticas.map((fatia, index) => (
+                <View key={`leg-${index}`} style={{ flexDirection: 'row', alignItems: 'center', width: '48%', marginBottom: 6 }}>
+                  <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: fatia.cor, marginRight: 6 }} />
+                  <Text style={{ fontSize: 11, color: '#475569', fontWeight: '600' }} numberOfLines={1}>
+                    {fatia.nome} ({fatia.porcentagem}%)
+                  </Text>
+                </View>
+              ))}
+            </View>
           </ScrollView>
 
         </View>
