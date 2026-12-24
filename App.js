@@ -608,33 +608,6 @@ export default function App() {
       return streak;
     };
 
-// 🔥 Cálculo automático do bônus "O Inquebrável" (condicionado às regras do Admin)
-      let bonusInquebravel = 0;
-      const inquebravelEnabled =
-        leagueObj?.rules?.bonus?.inquebravelEnabled ??
-        leagueObj?.rules?.inquebravelEnabled ??
-        bonusConfig?.inquebravelEnabled;
-      const inquebravelDays =
-        parseInt(
-          leagueObj?.rules?.bonus?.inquebravelDays ??
-          leagueObj?.rules?.inquebravelDays ??
-          bonusConfig?.inquebravelDays,
-          10
-        ) || 0;
-      const inquebravelPts =
-        parseFloat(
-          leagueObj?.rules?.bonus?.inquebravelPts ??
-          leagueObj?.rules?.inquebravelPts ??
-          bonusConfig?.inquebravelPts
-        ) || 0;
-
-      if (inquebravelEnabled && inquebravelDays > 0 && inquebravelPts > 0) {
-        const diasSeguidos = calcularDiasSeguidos(leagueId, workoutDate);
-        if (diasSeguidos > 0 && diasSeguidos % inquebravelDays === 0) {
-          bonusInquebravel = inquebravelPts;
-        }
-      }
-
     const recordsToInsert = targetLeagueIds.map((leagueId) => {
       const leagueObj = (challenges || []).find((c) => String(c.id) === String(leagueId));
       let leaguePoints = defaultPoints;
