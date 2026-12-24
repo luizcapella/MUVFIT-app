@@ -433,9 +433,7 @@ export default function App() {
         console.log('Erro na leitura da sessão de peso:', err);
       }
     };
-
-    puxarPesosDaSessaoAtiva();
-}, [currentUser?.id]);
+  }, [currentUser?.id]);
 
   async function fetchDataFromSupabase() {
     try {
