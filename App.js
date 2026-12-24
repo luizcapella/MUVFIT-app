@@ -319,6 +319,8 @@ export default function App() {
   ]);
   useEffect(() => {
     let isMounted = true;
+    let subscription = null;
+
     async function initApp() {
       try {
         if (!supabase || !supabase.auth) {
@@ -335,24 +337,29 @@ export default function App() {
           setLoadingAuth(false);
         }
 
-        supabase.auth.onAuthStateChange(async (_event, newSession) => {
-          if (isMounted) {
-            setSession(newSession);
-            if (newSession) {
-              await fetchUserProfile(newSession.user.id, newSession.user.email);
-              await fetchDataFromSupabase();
-            } else {
-              setCurrentUser({ id: '', name: '', nickname: '' });
-            }
+        const { data: authListener } = supabase.auth.onAuthStateChange(async (event, newSession) => {
+          if (!isMounted) return;
+          if (event === 'INITIAL_SESSION') return; // Evita duplicar o carregamento inicial
+          setSession(newSession);
+          if (newSession && event === 'SIGNED_IN') {
+            await fetchUserProfile(newSession.user.id, newSession.user.email);
+            await fetchDataFromSupabase();
+          } else if (event === 'SIGNED_OUT') {
+            setCurrentUser({ id: '', name: '', nickname: '' });
           }
         });
+        subscription = authListener?.subscription;
       } catch (e) {
         console.log('Erro na inicialização:', e);
         if (isMounted) setLoadingAuth(false);
       }
     }
+
     initApp();
-    return () => { isMounted = false; };
+    return () => {
+      isMounted = false;
+      if (subscription) subscription.unsubscribe();
+    };
   }, []);
 
   async function fetchUserProfile(userId, userEmail) {
@@ -428,7 +435,7 @@ export default function App() {
     };
 
     puxarPesosDaSessaoAtiva();
-}, [currentUser]);
+}, [currentUser?.id]);
 
   async function fetchDataFromSupabase() {
     try {
