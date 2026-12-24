@@ -575,7 +575,67 @@ export default function App() {
   setWorkoutSubmitting(true);
   try {
     const defaultPoints = calculateWorkoutPoints(selectedActivity, kmInput);
+    // 🔄 Busca histórico recente do atleta na tabela pending_workouts para calcular "O Inquebrável"
+    const { data: userHistory } = await supabase
+      .from('pending_workouts')
+      .select('challenge_id, date, status')
+      .eq('user_id', currentUser.id)
+      .in('status', ['approved', 'pending']);
 
+    // Função auxiliar para contar dias seguidos terminando na data do treino atual
+    const calcularDiasSeguidos = (leagueId, dataTreinoISO) => {
+      const datasUnicas = new Set(
+        (userHistory || [])
+          .filter((item) => String(item.challenge_id) === String(leagueId) && item.date)
+          .map((item) => String(item.date).slice(0, 10))
+      );
+      datasUnicas.add(dataTreinoISO.slice(0, 10));
+
+      let streak = 0;
+      const cursor = new Date(`${dataTreinoISO.slice(0, 10)}T12:00:00`);
+      while (true) {
+        const y = cursor.getFullYear();
+        const m = String(cursor.getMonth() + 1).padStart(2, '0');
+        const d = String(cursor.getDate()).padStart(2, '0');
+        const iso = `${y}-${m}-${d}`;
+        if (datasUnicas.has(iso)) {
+          streak += 1;
+          cursor.setDate(cursor.getDate() - 1);
+        } else {
+          break;
+        }
+      }
+      return streak;
+    };
+
+// 🔥 Cálculo automático do bônus "O Inquebrável" (condicionado às regras do Admin)
+      let bonusInquebravel = 0;
+      const inquebravelEnabled =
+        leagueObj?.rules?.bonus?.inquebravelEnabled ??
+        leagueObj?.rules?.inquebravelEnabled ??
+        bonusConfig?.inquebravelEnabled;
+      const inquebravelDays =
+        parseInt(
+          leagueObj?.rules?.bonus?.inquebravelDays ??
+          leagueObj?.rules?.inquebravelDays ??
+          bonusConfig?.inquebravelDays,
+          10
+        ) || 0;
+      const inquebravelPts =
+        parseFloat(
+          leagueObj?.rules?.bonus?.inquebravelPts ??
+          leagueObj?.rules?.inquebravelPts ??
+          bonusConfig?.inquebravelPts
+        ) || 0;
+
+      if (inquebravelEnabled && inquebravelDays > 0 && inquebravelPts > 0) {
+        const diasSeguidos = calcularDiasSeguidos(leagueId, workoutDate);
+        if (diasSeguidos > 0 && diasSeguidos % inquebravelDays === 0) {
+          bonusInquebravel = inquebravelPts;
+        }
+      }
+
+      const totalPoints = leaguePoints + bonusDesperta + bonusInquebravel;
     const recordsToInsert = targetLeagueIds.map((leagueId) => {
       const leagueObj = (challenges || []).find((c) => String(c.id) === String(leagueId));
       let leaguePoints = defaultPoints;
