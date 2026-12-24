@@ -635,7 +635,6 @@ export default function App() {
         }
       }
 
-      const totalPoints = leaguePoints + bonusDesperta + bonusInquebravel;
     const recordsToInsert = targetLeagueIds.map((leagueId) => {
       const leagueObj = (challenges || []).find((c) => String(c.id) === String(leagueId));
       let leaguePoints = defaultPoints;
