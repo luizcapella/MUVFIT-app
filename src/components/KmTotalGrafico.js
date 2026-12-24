@@ -26,7 +26,6 @@ export default function KmTotalGrafico({
   const [carregando, setCarregando] = useState(false);
   const [ligasUsuario, setLigasUsuario] = useState([]);
 
-  // Busca os treinos aprovados do atleta no Supabase ao abrir o modal
   useEffect(() => {
     if (!isOpen) return;
 
@@ -60,7 +59,6 @@ export default function KmTotalGrafico({
     buscarTreinos();
   }, [isOpen, userId]);
 
-  // Busca as ligas em que o atleta participa (league_memberships + challenges)
   useEffect(() => {
     if (!isOpen) return;
 
@@ -134,7 +132,6 @@ export default function KmTotalGrafico({
     }
   }
 
-  // Filtragem dos treinos aprovados (ignorando Passos Diários)
   const treinosFiltrados = treinosCarregados.filter((t) => {
     const activity = String(t.activity || '');
     const km = parseFloat(t.km_distance) || 0;
@@ -196,7 +193,6 @@ export default function KmTotalGrafico({
       <View style={{ flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.7)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
         <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, width: '100%', maxWidth: 420, maxHeight: '92%', padding: 16, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 20 }}>
           
-          {/* CABEÇALHO */}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#F97316', padding: 12, borderRadius: 8, marginBottom: 12 }}>
             <Text style={{ fontSize: 15, fontWeight: '700', color: '#FFFFFF' }}>🏃 Distância Percorrida (KM)</Text>
             <TouchableOpacity onPress={onClose} style={{ padding: 4 }}>
@@ -205,7 +201,6 @@ export default function KmTotalGrafico({
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false}>
-            {/* SELETOR DE ATIVIDADE INDIVIDUALIZADA */}
             <View style={{ borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 4, marginBottom: 10, backgroundColor: '#FFFFFF' }}>
               <select
                 value={atividadeSelecionada}
@@ -219,7 +214,6 @@ export default function KmTotalGrafico({
               </select>
             </View>
 
-            {/* SELETOR DE LIGA */}
             <View style={{ backgroundColor: '#F8FAFC', padding: 8, borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1', marginBottom: 10 }}>
               <Text style={{ fontSize: 11, fontWeight: '700', color: '#1E3A8A', marginBottom: 4 }}>
                 🏅 Liga Selecionada:
@@ -238,7 +232,6 @@ export default function KmTotalGrafico({
               </select>
             </View>
 
-            {/* FILTRO 1: POR MÊS / ANO PERSONALIZADO */}
             <View style={{ backgroundColor: '#F8FAFC', padding: 8, borderRadius: 8, borderWidth: 1, borderColor: tipoFiltroAtivo === 'meses' ? '#F97316' : '#E2E8F0', marginBottom: 10, opacity: tipoFiltroAtivo === 'meses' ? 1 : 0.6 }}>
               <TouchableOpacity onPress={() => setTipoFiltroAtivo('meses')} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
                 <View style={{ width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: '#1E3A8A', justifyContent: 'center', alignItems: 'center', marginRight: 8, backgroundColor: '#FFFFFF' }}>
@@ -260,7 +253,6 @@ export default function KmTotalGrafico({
               </View>
             </View>
 
-            {/* FILTRO 2: POR TEMPORADA DA LIGA */}
             <View style={{ backgroundColor: '#F8FAFC', padding: 8, borderRadius: 8, borderWidth: 1, borderColor: tipoFiltroAtivo === 'temporada' ? '#1E3A8A' : '#E2E8F0', marginBottom: 12, opacity: tipoFiltroAtivo === 'temporada' ? 1 : 0.6 }}>
               <TouchableOpacity onPress={() => setTipoFiltroAtivo('temporada')} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
                 <View style={{ width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: '#1E3A8A', justifyContent: 'center', alignItems: 'center', marginRight: 8, backgroundColor: '#FFFFFF' }}>
@@ -273,14 +265,12 @@ export default function KmTotalGrafico({
               </select>
             </View>
 
-            {/* INDICADOR RESUMO ACUMULADO */}
             <View style={{ backgroundColor: '#FFF7ED', borderWidth: 1, borderColor: '#FFEDD5', padding: 6, borderRadius: 6, alignItems: 'center', marginBottom: 14 }}>
               <Text style={{ fontSize: 18, color: '#EA580C', fontWeight: '800' }}>
                 {carregando ? 'Calculando...' : `${totalKmGeral.toFixed(1)} KM`}
               </Text>
             </View>
 
-            {/* GRÁFICO DE COLUNAS PARALELAS */}
             <View style={{ height: 120, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', borderBottomWidth: 2, borderBottomColor: '#64748B', paddingBottom: 2, marginBottom: 14 }}>
               {dadosSemanas.map((semana, idx) => (
                 <View key={`sem-${idx}`} style={{ alignItems: 'center', width: '22%', height: '100%', justifyContent: 'flex-end' }}>
@@ -300,7 +290,6 @@ export default function KmTotalGrafico({
               ))}
             </View>
 
-            {/* CAPTION COMPACTA */}
             <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}><View style={{ width: 8, height: 8, backgroundColor: '#EF4444', borderRadius: 2, marginRight: 4 }} /><Text style={{ fontSize: 10, fontWeight: '700', color: '#475569' }}>Corrida</Text></View>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}><View style={{ width: 8, height: 8, backgroundColor: '#F97316', borderRadius: 2, marginRight: 4 }} /><Text style={{ fontSize: 10, fontWeight: '700', color: '#475569' }}>Caminhada</Text></View>
