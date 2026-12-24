@@ -513,12 +513,54 @@ export default function App() {
     return;
   }
 
+  // 📅 Validação de data e trava de temporada encerrada
+  if (!workoutDate || typeof workoutDate !== 'string') {
+    showMsg('Data Inválida', 'Informe uma data válida para o treino.');
+    return;
+  }
+
+  const hoje = new Date();
+  const mesAnoAtual = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
+  const mesAnoTreino = workoutDate.slice(0, 7); // "AAAA-MM"
+
+  const ligasTemporadaEncerrada = targetLeagueIds
+    .map((id) => (challenges || []).find((c) => String(c.id) === String(id)))
+    .filter((leagueObj) => {
+      if (!leagueObj) return false;
+
+      // 1. Se a liga tiver uma data explícita de início da temporada atual
+      const inicioTemporada =
+        leagueObj.season_start ||
+        leagueObj.start_date ||
+        leagueObj.rules?.base?.seasonStart ||
+        leagueObj.rules?.seasonStart ||
+        null;
+
+      if (inicioTemporada && typeof inicioTemporada === 'string') {
+        return workoutDate < inicioTemporada.slice(0, 10);
+      }
+
+      // 2. Fallback padrão para temporada mensal: bloqueia mês/ano anterior ao atual
+      return mesAnoTreino < mesAnoAtual;
+    });
+
+  if (ligasTemporadaEncerrada.length > 0) {
+    const nomesLigas = ligasTemporadaEncerrada
+      .map((l) => l.title || l.name || 'Liga')
+      .join(', ');
+    showMsg(
+      'Temporada Encerrada',
+      `Não é possível enviar este treino (${workoutDate}) para: ${nomesLigas}. A temporada referente a essa data já terminou.`
+    );
+    return;
+  }
+
   setWorkoutSubmitting(true);
   try {
     const defaultPoints = calculateWorkoutPoints(selectedActivity, kmInput);
 
     const recordsToInsert = targetLeagueIds.map((leagueId) => {
-      const leagueObj = (challenges || []).find(c => String(c.id) === String(leagueId));
+      const leagueObj = (challenges || []).find((c) => String(c.id) === String(leagueId));
       let leaguePoints = defaultPoints;
 
       if (selectedActivity.includes('Passos Diários')) {
