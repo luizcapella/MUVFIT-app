@@ -430,7 +430,7 @@ const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
       const persistedBank = Number(
         m.bank_points ?? m.bank_balance ?? m.bank ?? m.points_bank ?? 0
       ) || 0;
-
+const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
           const pointsFinal = capEnabled
         ? Math.max(0, seasonPts - computedOverflowBank)
         : seasonPts;
