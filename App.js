@@ -381,7 +381,7 @@ export default function App() {
           birth_date: formattedDate,
           age: computedAge,
           gender: String(data.gender || 'Masculino'),
-          avatar: String(data.avatar_url || `https://picsum.photos{data.id}/200/200`),
+          avatar: String(data.avatar_url || `https://picsum.photos/seed/${data.id}/200/200`),
           isAdmin: true,
           goldMedals: 0, silverMedals: 0, bronzeMedals: 0
         };
@@ -394,7 +394,7 @@ export default function App() {
           birth_date: '',
           age: 0,
           gender: 'Masculino',
-          avatar: `https://picsum.photos{userId}/200/200`,
+          avatar: `https://picsum.photos/seed/${userId}/200/200`,
           isAdmin: true,
           goldMedals: 0, silverMedals: 0, bronzeMedals: 0
         };
