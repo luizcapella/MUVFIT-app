@@ -431,13 +431,15 @@ const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
         m.bank_points ?? m.bank_balance ?? m.bank ?? m.points_bank ?? 0
       ) || 0;
 
-      const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
+          const pointsFinal = capEnabled
+        ? Math.max(0, seasonPts - computedOverflowBank)
+        : seasonPts;
 
       return {
         ...m,
         name: prof?.nickname || prof?.full_name || 'Atleta MuvFit',
         avatar: prof?.avatar_url || 'https://via.placeholder.com/100',
-        points: seasonPts,
+        points: pointsFinal,
         tiebreakers: {
           bancoPontos: bancoPontosFinal,
           passos: seasonSteps,
