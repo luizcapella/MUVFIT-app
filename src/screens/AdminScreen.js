@@ -628,10 +628,9 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
     }
   }
 
-  // 5. MODERAÇÃO DE TREINOS: APROVA E PUBLICA AUTOMATICAMENTE NO FEED
+   // 5. MODERAÇÃO DE TREINOS: APROVA, ATUALIZA BANCO DE PONTOS E PUBLICA NO FEED
   async function handleModerateWorkout(workoutId, newStatus) {
     try {
-      // Busca os dados completos do treino pendente antes de aprovar
       const workout = pendingWorkouts?.find(w => w.id === workoutId);
 
       const { error } = await supabase
@@ -644,9 +643,55 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
         return;
       }
 
-      // Se foi aprovado, cria automaticamente a postagem no Feed com a foto de evidência
       if (newStatus === 'approved' && workout) {
         const userProfile = profiles?.find(p => p.id === workout.user_id);
+        const leagueObj = challenges?.find(c => String(c.id) === String(workout.challenge_id));
+        const baseRules = leagueObj?.rules?.base || {};
+        const workoutPts = Number(workout.points_computed) || 0;
+
+        // 🏦 Cálculo de Banco de Pontos (excedente acima do teto diário, se ativo)
+        let bankDelta = 0;
+        if (baseRules.dailyPointsEnabled && Number(baseRules.dailyPointsMax) > 0) {
+          const cap = Number(baseRules.dailyPointsMax);
+          const sameDayApproved = (pendingWorkouts || []).filter(
+            w =>
+              w.id !== workoutId &&
+              w.status === 'approved' &&
+              String(w.user_id) === String(workout.user_id) &&
+              String(w.challenge_id) === String(workout.challenge_id) &&
+              String(w.date).slice(0, 10) === String(workout.date).slice(0, 10)
+          );
+          const dayTotalBefore = sameDayApproved.reduce(
+            (acc, item) => acc + (Number(item.points_computed) || 0),
+            0
+          );
+          const dayTotalAfter = dayTotalBefore + workoutPts;
+          if (dayTotalAfter > cap) {
+            bankDelta = Math.max(0, dayTotalAfter - Math.max(cap, dayTotalBefore));
+          }
+        }
+
+        // Tenta persistir o banco na liga do atleta sem quebrar se a coluna ainda não existir
+        if (bankDelta > 0 && workout.challenge_id && workout.user_id) {
+          try {
+            const { data: memRow } = await supabase
+              .from('league_memberships')
+              .select('id, bank_points')
+              .eq('league_id', workout.challenge_id)
+              .eq('user_id', workout.user_id)
+              .maybeSingle();
+
+            if (memRow) {
+              const currentBank = Number(memRow.bank_points) || 0;
+              await supabase
+                .from('league_memberships')
+                .update({ bank_points: currentBank + bankDelta })
+                .eq('id', memRow.id);
+            }
+          } catch (bankErr) {
+            console.log('Aviso ao atualizar bank_points em league_memberships:', bankErr);
+          }
+        }
 
         const { error: feedError } = await supabase.from('feed_posts').insert([
           {
@@ -658,7 +703,7 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
             activity: workout.activity,
             caption: workout.caption || '',
             image_url: workout.evidence_url || '',
-            points: workout.points_computed || 0,
+            points: workoutPts,
             likes_count: 0
           }
         ]);
