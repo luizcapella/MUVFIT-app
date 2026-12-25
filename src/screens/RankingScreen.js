@@ -379,7 +379,7 @@ const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
   const podiumEmojis = ['🥇', '🥈', '🥉'];
 
   // Separa os membros da liga atual entre Atletas Ativos e Telespectadores
-  const activeAthletes = (leagueMembers || [])
+   const activeAthletes = (leagueMembers || [])
     .filter(m => m.status === 'ATLETA ATIVO')
     .map(m => {
       const prof = (profiles || []).find(p => String(p.id) === String(m.user_id));
@@ -392,13 +392,25 @@ const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
         return wDate >= activeSeasonRange.start && wDate <= activeSeasonRange.end;
       });
 
+      const baseRules = currentLeagueObj?.rules?.base || {};
+      const capEnabled = !!baseRules.dailyPointsEnabled && Number(baseRules.dailyPointsMax) > 0;
+      const dailyCap = Number(baseRules.dailyPointsMax) || 0;
+
       let seasonPts = 0;
       let seasonSteps = 0;
       let seasonKm = 0;
       let seasonMinutes = 0;
+      const ptsByDay = {};
 
       seasonWorkouts.forEach((w) => {
-        seasonPts += Number(w.points_computed) || 0;
+        const pts = Number(w.points_computed) || 0;
+        seasonPts += pts;
+
+        const dayKey = String(w.date || '').slice(0, 10);
+        if (dayKey) {
+          ptsByDay[dayKey] = (ptsByDay[dayKey] || 0) + pts;
+        }
+
         const act = String(w.activity || '');
         if (act.includes('Passos Diários')) {
           seasonSteps += Number(w.km_distance) || 0;
@@ -408,13 +420,26 @@ const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
         seasonMinutes += Number(w.duration_minutes || w.total_minutes || 0) || 0;
       });
 
+      const computedOverflowBank = capEnabled
+        ? Object.values(ptsByDay).reduce(
+            (sum, dayPts) => sum + Math.max(0, dayPts - dailyCap),
+            0
+          )
+        : 0;
+
+      const persistedBank = Number(
+        m.bank_points ?? m.bank_balance ?? m.bank ?? m.points_bank ?? 0
+      ) || 0;
+
+      const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
+
       return {
         ...m,
         name: prof?.nickname || prof?.full_name || 'Atleta MuvFit',
         avatar: prof?.avatar_url || 'https://via.placeholder.com/100',
         points: seasonPts,
         tiebreakers: {
-          bancoPontos: m.bank_points || 0,
+          bancoPontos: bancoPontosFinal,
           passos: seasonSteps,
           km: Math.round(seasonKm * 100) / 100,
           tempo: seasonMinutes
@@ -423,8 +448,46 @@ const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
     })
     .sort((a, b) => {
       if (b.points !== a.points) return b.points - a.points;
-      if (b.tiebreakers.passos !== a.tiebreakers.passos) return b.tiebreakers.passos - a.tiebreakers.passos;
-      return b.tiebreakers.km - a.tiebreakers.km;
+
+      const desempates = currentLeagueObj?.rules?.base?.desempates || {};
+      const parseOrdem = (ord) => {
+        const n = parseInt(String(ord || '99').replace(/\D/g, ''), 10);
+        return Number.isNaN(n) ? 99 : n;
+      };
+
+      const criteria = [
+        {
+          id: 'banco',
+          enabled: desempates.banco?.enabled !== false,
+          order: parseOrdem(desempates.banco?.ordem || '1º'),
+          diff: (b.tiebreakers?.bancoPontos || 0) - (a.tiebreakers?.bancoPontos || 0)
+        },
+        {
+          id: 'passos',
+          enabled: desempates.passos?.enabled !== false,
+          order: parseOrdem(desempates.passos?.ordem || '2º'),
+          diff: (b.tiebreakers?.passos || 0) - (a.tiebreakers?.passos || 0)
+        },
+        {
+          id: 'km',
+          enabled: desempates.km?.enabled !== false,
+          order: parseOrdem(desempates.km?.ordem || '3º'),
+          diff: (b.tiebreakers?.km || 0) - (a.tiebreakers?.km || 0)
+        },
+        {
+          id: 'tempo',
+          enabled: desempates.tempo?.enabled !== false,
+          order: parseOrdem(desempates.tempo?.ordem || '4º'),
+          diff: (b.tiebreakers?.tempo || 0) - (a.tiebreakers?.tempo || 0)
+        }
+      ]
+        .filter(c => c.enabled)
+        .sort((x, y) => x.order - y.order);
+
+      for (const crit of criteria) {
+        if (crit.diff !== 0) return crit.diff;
+      }
+      return 0;
     });
 
   const spectators = (leagueMembers || [])
