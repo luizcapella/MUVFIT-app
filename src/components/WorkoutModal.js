@@ -129,7 +129,7 @@ const hasBlockedLeague = blockedLeagues.length > 0;
   const listaHoras = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
   const listaMinutos = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 
-  const handleConfirmSubmit = () => {
+  const handleConfirmSubmit = async () => {
     if (activeLeagues.length > 0 && selectedLeagueIds.length === 0) {
       alert('Selecione pelo menos uma liga para enviar este treino.');
       return;
@@ -137,6 +137,51 @@ const hasBlockedLeague = blockedLeagues.length > 0;
     if (hasBlockedLeague) {
       return;
     }
+
+    // 🔒 Trava de Repetição por liga, dia e modalidade
+    if (currentUser?.id && workoutDate && selectedLeagueIds.length > 0) {
+      const targetDay = String(workoutDate).slice(0, 10);
+      const targetKey = getActivityRuleKey(selectedActivity).trim().toLowerCase();
+
+      const leaguesWithLock = selectedLeagueIds
+        .map(id => activeLeagues.find(l => String(l.id) === String(id)))
+        .filter(league => league?.rules?.base?.travaRepeticaoEnabled);
+
+      if (leaguesWithLock.length > 0) {
+        try {
+          const leagueIdsToCheck = leaguesWithLock.map(l => l.id);
+
+          const { data: existingRows, error } = await supabase
+            .from('pending_workouts')
+            .select('id, challenge_id, activity, date, status')
+            .eq('user_id', currentUser.id)
+            .in('challenge_id', leagueIdsToCheck);
+
+          if (!error && Array.isArray(existingRows)) {
+            for (const league of leaguesWithLock) {
+              const maxPerDay = Math.max(1, Number(league?.rules?.base?.travaRepeticaoMax) || 1);
+              const countSameDaySameMod = existingRows.filter(row => {
+                if (String(row.challenge_id) !== String(league.id)) return false;
+                if (String(row.status || '').toLowerCase() === 'rejected') return false;
+                if (String(row.date || '').slice(0, 10) !== targetDay) return false;
+                return getActivityRuleKey(row.activity).trim().toLowerCase() === targetKey;
+              }).length;
+
+              if (countSameDaySameMod >= maxPerDay) {
+                const leagueName = league.title || league.name || 'Liga';
+                alert(
+                  `Trava de Repetição ativa na liga "${leagueName}": limite de ${maxPerDay}x ao dia para ${currentRuleKey || selectedActivity}.`
+                );
+                return;
+              }
+            }
+          }
+        } catch (lockErr) {
+          console.log('Erro ao verificar Trava de Repetição:', lockErr);
+        }
+      }
+    }
+
     if (onSubmit) {
       onSubmit(selectedLeagueIds, {
         startTime: `${startHour}:${startMinute}`,
