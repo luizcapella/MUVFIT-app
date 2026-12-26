@@ -644,12 +644,11 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
       }
 
       if (newStatus === 'approved' && workout) {
-        const userProfile = profiles?.find(p => p.id === workout.user_id);
+        const userProfile = profiles?.find(p => String(p.id) === String(workout.user_id));
         const leagueObj = challenges?.find(c => String(c.id) === String(workout.challenge_id));
         const baseRules = leagueObj?.rules?.base || {};
         const workoutPts = Number(workout.points_computed) || 0;
 
-        // 🏦 Cálculo de Banco de Pontos (excedente acima do teto diário, se ativo)
         let bankDelta = 0;
         if (baseRules.dailyPointsEnabled && Number(baseRules.dailyPointsMax) > 0) {
           const cap = Number(baseRules.dailyPointsMax);
@@ -669,8 +668,8 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
           if (dayTotalAfter > cap) {
             bankDelta = Math.max(0, dayTotalAfter - Math.max(cap, dayTotalBefore));
           }
-        
-        // Tenta persistir o banco na liga do atleta sem quebrar se a coluna ainda não existir
+        }
+
         let bankSaved = 0;
         if (bankDelta > 0 && workout.challenge_id && workout.user_id) {
           try {
@@ -739,6 +738,7 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
           console.log('Falha isolada ao publicar no feed_posts:', feedErr);
           alert('Treino aprovado, mas erro ao publicar no Feed: ' + (feedErr?.message || feedErr));
         }
+      }
 
       alert(
         newStatus === 'approved'
