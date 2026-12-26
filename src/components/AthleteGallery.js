@@ -12,7 +12,8 @@ export default function AthleteGallery({
   challenges = [],
   onOpenLeagueRanking,
   onSelectLeague,
-  setActiveChallengeId
+  setActiveChallengeId,
+  isOwner: isOwnerProp
 }) {
   const [fotosTreinos, setFotosTreinos] = useState([]);
   const [fotosExtras, setFotosExtras] = useState([]);
@@ -30,7 +31,10 @@ export default function AthleteGallery({
   challengesRef.current = challenges;
 
   const targetUserId = String(userId || currentUser?.id || '');
-  const isOwner = !userId || String(userId) === String(currentUser?.id);
+  const isOwner =
+  typeof isOwnerProp === 'boolean'
+    ? isOwnerProp
+    : !userId || (currentUser?.id && String(userId) === String(currentUser.id));
   const storageKey = `${STORAGE_PREFIX}${targetUserId || 'anon'}`;
 
   const carregarFotosSupabase = async () => {
@@ -160,6 +164,7 @@ export default function AthleteGallery({
   };
 
   const handleUploadFoto = (usarCamera = false) => {
+    if (!isOwner) return;
     try {
       const input = document.createElement('input');
       input.type = 'file';
@@ -198,6 +203,7 @@ export default function AthleteGallery({
   };
 
   const handleSalvarPost = async () => {
+    if (!isOwner) return;
     if (!novaFotoUrl) {
       Alert.alert('Atenção', 'Selecione ou tire uma foto primeiro.');
       return;
