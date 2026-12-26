@@ -343,16 +343,6 @@ const [savingProfile, setSavingProfile] = useState(false);
 
   const statusDisplay = getStatusDisplay();
 
-  useEffect(() => {
-    if (currentUser) {
-      setProfileName(currentUser.name || '');
-      setProfileNickname(currentUser.nickname || '');
-      setProfileBirthDate(currentUser.birth_date || '');
-      setProfileGender(currentUser.gender || 'Masculino');
-      setProfileAvatar(currentUser.avatar || '');
-    }
-  }, [currentUser]);
-
   const calculateComputedAge = (dateString) => {
     if (!dateString) return '--';
     const parts = dateString.split('/');
@@ -385,59 +375,74 @@ const [savingProfile, setSavingProfile] = useState(false);
     setProfileBirthDate(formatted);
   };
 
-  async function handleTakePhoto() {
+  async function uploadAvatarFile(file, origemLabel) {
+    const uid = targetUserId || currentUser?.id;
+    if (!uid) {
+      Alert.alert('Erro', 'Usuário não identificado.');
+      return;
+    }
+
+    setSavingProfile(true);
     try {
+      const rawExt = (file.name || '').split('.').pop()?.toLowerCase();
+      const mimeExt = (file.type || '').split('/')[1]?.toLowerCase();
+      const ext = rawExt && rawExt !== file.name ? rawExt : (mimeExt || 'jpg');
+      const safeExt = ext === 'jpeg' ? 'jpg' : ext;
+      const filePath = `${uid}-${Date.now()}.${safeExt}`;
+
+      const { error } = await supabase.storage
+        .from('avatars')
+        .upload(filePath, file, {
+          cacheControl: '3600',
+          upsert: true,
+          contentType: file.type || `image/${safeExt}`
+        });
+
+      if (error) {
+        Alert.alert('Erro no Upload', error.message);
+        return;
+      }
+
+      const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(filePath);
+      setProfileAvatar(`${publicUrl}?t=${Date.now()}`);
+      Alert.alert('Sucesso!', `${origemLabel} Clique em GRAVAR PERFIL.`);
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  function abrirSeletorFoto(usarCamera = false) {
+    try {
+      if (typeof document === 'undefined') return;
       const input = document.createElement('input');
       input.type = 'file';
       input.accept = 'image/*';
-      input.setAttribute('capture', 'environment');
-      
+      if (usarCamera) input.setAttribute('capture', 'environment');
+      input.style.display = 'none';
+      document.body.appendChild(input);
+
       input.onchange = async (e) => {
-        const files = e.target.files;
-        if (!files || files.length === 0) return;
-        const file = files[0];
-
-        Alert.alert('⏳ Enviando', 'Fazendo upload da foto batida pela câmera...');
-        const fileExt = file.name.split('.').pop();
-        const fileName = `${currentUser?.id || Math.random()}-${Date.now()}.${fileExt}`;
-        const filePath = `${fileName}`;
-
-        const { error } = await supabase.storage.from('avatars').upload(filePath, file, { cacheControl: '3600', upsert: true });
-        if (error) { Alert.alert('Erro no Upload', error.message); return; }
-
-        const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(filePath);
-        setProfileAvatar(publicUrl);
-        Alert.alert('Sucesso!', 'Foto capturada! Clique em GRAVAR PERFIL.');
+        const file = e.target.files?.[0];
+        if (input.parentNode) input.parentNode.removeChild(input);
+        if (!file) return;
+        await uploadAvatarFile(
+          file,
+          usarCamera ? 'Foto capturada!' : 'Imagem carregada da galeria!'
+        );
       };
+
       input.click();
-    } catch (err) { console.log(err); }
+    } catch (err) {
+      console.log(err);
+    }
+  }
+
+  async function handleTakePhoto() {
+    abrirSeletorFoto(true);
   }
 
   async function handlePickFromGallery() {
-    try {
-      const input = document.createElement('input');
-      input.type = 'file';
-      input.accept = 'image/*';
-      
-      input.onchange = async (e) => {
-        const files = e.target.files;
-        if (!files || files.length === 0) return;
-        const file = files[0];
-
-        Alert.alert('⏳ Enviando', 'Fazendo upload da imagem selecionada da galeria...');
-        const fileExt = file.name.split('.').pop();
-        const fileName = `${currentUser?.id || Math.random()}-${Date.now()}.${fileExt}`;
-        const filePath = `${fileName}`;
-
-        const { error } = await supabase.storage.from('avatars').upload(filePath, file, { cacheControl: '3600', upsert: true });
-        if (error) { Alert.alert('Erro no Upload', error.message); return; }
-
-        const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(filePath);
-        setProfileAvatar(publicUrl);
-        Alert.alert('Sucesso!', 'Imagem carregada da galeria! Clique em GRAVAR PERFIL.');
-      };
-      input.click();
-    } catch (err) { console.log(err); }
+    abrirSeletorFoto(false);
   }
 
   async function handleSaveProfile() {
