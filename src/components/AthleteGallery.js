@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, Image, ScrollView, Modal, TextInput, Alert } from 'react-native';
 import { supabase } from '../../supabaseClient';
 
@@ -23,19 +23,19 @@ export default function AthleteGallery({
   const [novaFotoUrl, setNovaFotoUrl] = useState('');
   const [enviando, setEnviando] = useState(false);
 
-  const isLoadingRef = useRef(false);
   const targetUserId = userId || currentUser?.id || '';
   const isOwner = !userId || String(userId) === String(currentUser?.id);
   const storageKey = `${STORAGE_PREFIX}${targetUserId || 'anon'}`;
 
   useEffect(() => {
-    if (!isOpen) return;
-    if (isLoadingRef.current) return;
+    if (!isOpen) {
+      setCarregando(false);
+      return;
+    }
 
     let cancelled = false;
 
     const carregarGaleria = async () => {
-      isLoadingRef.current = true;
       setCarregando(true);
       try {
         // 1. Fotos locais (postagens manuais de vida saudável)
@@ -46,47 +46,48 @@ export default function AthleteGallery({
           }
         }
 
-        // 2. Fotos de treinos aprovados vindas do Supabase (filtradas no banco)
-        let query = supabase
+        // 2. Fotos de treinos aprovados vindas do Supabase
+        const { data, error } = await supabase
           .from('pending_workouts')
           .select('*')
           .eq('status', 'approved');
 
-        if (targetUserId) {
-          query = query.eq('user_id', targetUserId);
+        if (cancelled) return;
+
+        if (error) {
+          console.log('Erro ao buscar pending_workouts na galeria:', error);
+          setFotosTreinos([]);
+          return;
         }
 
-        const { data, error } = await query;
+        const filtradas = (Array.isArray(data) ? data : [])
+          .filter((w) => {
+            const ownerId = String(w.user_id || w.athlete_id || '');
+            const sameUser = !targetUserId || ownerId === String(targetUserId);
+            const foto = w.evidence_url || w.photo_url || w.image_url || w.proof_url || w.avatar_url;
+            return sameUser && Boolean(foto);
+          })
+          .map((w) => {
+            const leagueId = String(w.challenge_id || w.league_id || '');
+            const leagueObj = (challenges || []).find((c) => String(c.id) === leagueId);
+            const rawDate = String(w.workout_date || w.date || w.created_at || '').slice(0, 10);
+            const parts = rawDate.split('-');
+            const dataBR = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : rawDate;
 
-        if (!cancelled && !error && Array.isArray(data)) {
-          const filtradas = data
-            .filter((w) => {
-              const foto = w.evidence_url || w.photo_url || w.image_url || w.proof_url || w.avatar_url;
-              return Boolean(foto);
-            })
-            .map((w) => {
-              const leagueId = String(w.challenge_id || w.league_id || '');
-              const leagueObj = (challenges || []).find((c) => String(c.id) === leagueId);
-              const rawDate = String(w.workout_date || w.date || w.created_at || '').slice(0, 10);
-              const parts = rawDate.split('-');
-              const dataBR = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : rawDate;
+            return {
+              id: `workout-${w.id}`,
+              url: w.evidence_url || w.photo_url || w.image_url || w.proof_url,
+              modalidade: w.activity || 'Treino Aprovado',
+              data: dataBR,
+              leagueId,
+              leagueName: leagueObj?.title || leagueObj?.name || w.challenge_title || (leagueId ? 'Ver Liga' : '')
+            };
+          });
 
-              return {
-                id: `workout-${w.id}`,
-                url: w.evidence_url || w.photo_url || w.image_url || w.proof_url,
-                modalidade: w.activity || 'Treino Aprovado',
-                data: dataBR,
-                leagueId,
-                leagueName: leagueObj?.title || leagueObj?.name || w.challenge_title || (leagueId ? 'Ver Liga' : '')
-              };
-            });
-
-          setFotosTreinos(filtradas);
-        }
+        setFotosTreinos(filtradas);
       } catch (err) {
         console.log('Erro ao carregar galeria do atleta:', err);
       } finally {
-        isLoadingRef.current = false;
         if (!cancelled) setCarregando(false);
       }
     };
