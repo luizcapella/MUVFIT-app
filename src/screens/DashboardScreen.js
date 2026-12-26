@@ -702,7 +702,8 @@ const [savingProfile, setSavingProfile] = useState(false);
         <Text style={{ fontSize: 14, fontWeight: '700', color: '#1E3A8A' }}>🖼️ Galeria de Fotos do Atleta</Text>
         <Text style={{ fontSize: 12, color: '#64748B', fontWeight: 'bold' }}>{isAthleteGalleryOpen ? '▲ RECOLHER' : '▼ EXPANDIR'}</Text>
       </TouchableOpacity>
-
+{isAthleteGalleryOpen && (
+  <View style={{ marginBottom: 20 }}>
      <AthleteGallery
             isOpen={isAthleteGalleryOpen}
             setIsOpen={setIsAthleteGalleryOpen}
