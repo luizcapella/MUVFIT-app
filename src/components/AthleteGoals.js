@@ -3,7 +3,8 @@ import { View, Text, TouchableOpacity, TextInput, ScrollView } from 'react-nativ
 
 const STORAGE_KEY = 'muvfit_athlete_goals_v1';
 
-export default function AthleteGoals({ isOpen, setIsOpen, userId }) {
+export default function AthleteGoals({ isOpen, setIsOpen, userId, isOwner = true, readOnly = false }) {
+  const canEdit = Boolean(isOwner) && !readOnly;
   const storageKey = userId ? `${STORAGE_KEY}_${userId}` : STORAGE_KEY;
 
   const [novaMetaTexto, setNovaMetaTexto] = useState('');
@@ -33,6 +34,7 @@ export default function AthleteGoals({ isOpen, setIsOpen, userId }) {
 
   // Salva automaticamente sempre que a lista mudar
   const salvarMetas = (novaLista) => {
+    if (!canEdit) return;
     setListaMetas(novaLista);
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
@@ -47,6 +49,7 @@ export default function AthleteGoals({ isOpen, setIsOpen, userId }) {
 
   // Função para adicionar uma nova meta na lista
   const handleAdicionarMeta = () => {
+    if (!canEdit) return;
     if (!novaMetaTexto.trim()) return;
     const novaMeta = {
       id: Date.now().toString(),
@@ -59,6 +62,7 @@ export default function AthleteGoals({ isOpen, setIsOpen, userId }) {
 
   // Função para alternar o status da checkbox (concluída ou não)
   const handleAlternarConclusao = (id) => {
+    if (!canEdit) return;
     const atualizada = listaMetas.map(meta =>
       meta.id === id ? { ...meta, concluida: !meta.concluida } : meta
     );
@@ -67,6 +71,7 @@ export default function AthleteGoals({ isOpen, setIsOpen, userId }) {
 
   // Função para excluir uma meta da lista (Item 4)
   const handleExcluirMeta = (id) => {
+    if (!canEdit) return;
     const filtrada = listaMetas.filter(meta => meta.id !== id);
     salvarMetas(filtrada);
   };
@@ -88,28 +93,32 @@ export default function AthleteGoals({ isOpen, setIsOpen, userId }) {
 
       <View style={{ padding: 12, backgroundColor: '#F1F5F9' }}>
         
-        {/* 1. CAIXA DE ENTRADA SUPERIOR */}
-        <View style={{ flexDirection: 'row', marginBottom: 12, gap: 8 }}>
-          <TextInput
-            value={novaMetaTexto}
-            onChangeText={(texto) => setNovaMetaTexto(texto)}
-            onSubmitEditing={handleAdicionarMeta}
-            placeholder="Escreva uma meta pessoal... (Ex: Correr 10km)"
-            style={{ flex: 1, height: 38, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 6, paddingHorizontal: 12, fontSize: 13, color: '#334155', backgroundColor: '#FFFFFF' }}
-          />
-          <TouchableOpacity
-            onPress={handleAdicionarMeta}
-            style={{ backgroundColor: '#1E3A8A', height: 38, paddingHorizontal: 14, borderRadius: 6, justifyContent: 'center', alignItems: 'center' }}
-          >
-            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>+ Adicionar</Text>
-          </TouchableOpacity>
-        </View>
+        {/* 1. CAIXA DE ENTRADA SUPERIOR (APENAS DONO DO PERFIL) */}
+        {canEdit && (
+          <View style={{ flexDirection: 'row', marginBottom: 12, gap: 8 }}>
+            <TextInput
+              value={novaMetaTexto}
+              onChangeText={(texto) => setNovaMetaTexto(texto)}
+              onSubmitEditing={handleAdicionarMeta}
+              placeholder="Escreva uma meta pessoal... (Ex: Correr 10km)"
+              style={{ flex: 1, height: 38, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 6, paddingHorizontal: 12, fontSize: 13, color: '#334155', backgroundColor: '#FFFFFF' }}
+            />
+            <TouchableOpacity
+              onPress={handleAdicionarMeta}
+              style={{ backgroundColor: '#1E3A8A', height: 38, paddingHorizontal: 14, borderRadius: 6, justifyContent: 'center', alignItems: 'center' }}
+            >
+              <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>+ Adicionar</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* 2. LISTA DINÂMICA DE METAS EMPILHADAS */}
         <ScrollView style={{ maxHeight: 250 }} nestedScrollEnabled={true}>
           {listaMetas.length === 0 ? (
             <Text style={{ padding: 12, fontSize: 13, color: '#94A3B8', textAlign: 'center', fontStyle: 'italic' }}>
-              Nenhuma meta cadastrada. Escreva um objetivo acima! 🚀
+              {canEdit
+                ? 'Nenhuma meta cadastrada. Escreva um objetivo acima! 🚀'
+                : 'Nenhuma meta cadastrada por este atleta.'}
             </Text>
           ) : (
             listaMetas.map((meta) => (
@@ -120,7 +129,9 @@ export default function AthleteGoals({ isOpen, setIsOpen, userId }) {
                 {/* 3. CHECKBOX DE CONCLUSÃO + TEXTO RISCADO */}
                 <TouchableOpacity 
                   onPress={() => handleAlternarConclusao(meta.id)}
-                  style={{ flexDirection: 'row', alignItems: 'center', flex: 0.9 }}
+                  disabled={!canEdit}
+                  activeOpacity={canEdit ? 0.7 : 1}
+                  style={{ flexDirection: 'row', alignItems: 'center', flex: canEdit ? 0.9 : 1 }}
                 >
                   <View style={{ width: 18, height: 18, borderWidth: 1.5, borderColor: '#1E3A8A', borderRadius: 4, justifyContent: 'center', alignItems: 'center', backgroundColor: meta.concluida ? '#1E3A8A' : 'transparent', marginRight: 10 }}>
                     {meta.concluida && <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: 'bold' }}>✓</Text>}
@@ -135,13 +146,15 @@ export default function AthleteGoals({ isOpen, setIsOpen, userId }) {
                   </Text>
                 </TouchableOpacity>
 
-                {/* 4. BOTÃO DE EXCLUIR (-) */}
-                <TouchableOpacity 
-                  onPress={() => handleExcluirMeta(meta.id)}
-                  style={{ backgroundColor: '#FEE2E2', width: 26, height: 26, borderRadius: 6, justifyContent: 'center', alignItems: 'center', borderWidth: 0.5, borderColor: '#FCA5A5' }}
-                >
-                  <Text style={{ color: '#EF4444', fontSize: 14, fontWeight: 'bold', lineHeight: 16 }}>-</Text>
-                </TouchableOpacity>
+                {/* 4. BOTÃO DE EXCLUIR (-) (APENAS DONO DO PERFIL) */}
+                {canEdit && (
+                  <TouchableOpacity 
+                    onPress={() => handleExcluirMeta(meta.id)}
+                    style={{ backgroundColor: '#FEE2E2', width: 26, height: 26, borderRadius: 6, justifyContent: 'center', alignItems: 'center', borderWidth: 0.5, borderColor: '#FCA5A5' }}
+                  >
+                    <Text style={{ color: '#EF4444', fontSize: 14, fontWeight: 'bold', lineHeight: 16 }}>-</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             ))
           )}
