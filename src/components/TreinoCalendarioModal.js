@@ -1,20 +1,63 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Modal } from 'react-native';
 import { supabase } from '../../supabaseClient';
 
-export default function TreinoCalendarioModal({ isOpen, onClose, userId, dadosSupabase = [] }) {
+const detectarBonus = (treino) => {
+  if (!treino || typeof treino !== 'object') return [];
+  const bonuses = [];
+  const texto = JSON.stringify(treino).toLowerCase();
+
+  if (
+    treino.inquebravel === true ||
+    treino.is_inquebravel === true ||
+    treino.bonus_inquebravel === true ||
+    texto.includes('inquebr')
+  ) {
+    bonuses.push('Inquebrável');
+  }
+
+  if (
+    treino.desperta === true ||
+    treino.is_desperta === true ||
+    treino.bonus_desperta === true ||
+    texto.includes('despert')
+  ) {
+    bonuses.push('Desperta');
+  }
+
+  return bonuses;
+};
+
+export default function TreinoCalendarioModal({
+  isOpen,
+  onClose,
+  userId,
+  challenges = [],
+  dadosSupabase = []
+}) {
   const dataSistema = new Date();
   const [mesVisivel, setMesVisivel] = useState(dataSistema.getMonth()); // 0 = Jan, 11 = Dez
   const [anoVisivel, setAnoVisivel] = useState(dataSistema.getFullYear());
   const [treinosCarregados, setTreinosCarregados] = useState([]);
   const [diaSelecionado, setDiaSelecionado] = useState(null); // { dataStr, treinos: [] }
 
-  // Busca automaticamente os treinos aprovados do atleta ao abrir o calendário
+  const mapaLigas = useMemo(() => {
+    const map = {};
+    (Array.isArray(challenges) ? challenges : []).forEach((c) => {
+      if (c?.id != null) {
+        map[String(c.id)] = String(c.title || c.name || 'Liga');
+      }
+    });
+    return map;
+  }, [challenges]);
+
   useEffect(() => {
     if (!isOpen) {
       setDiaSelecionado(null);
       return;
     }
+
+    let ativo = true;
 
     const buscarTreinosAprovados = async () => {
       if (!userId) {
@@ -25,24 +68,33 @@ export default function TreinoCalendarioModal({ isOpen, onClose, userId, dadosSu
       try {
         const { data, error } = await supabase
           .from('pending_workouts')
-          .select('*');
+          .select('id, user_id, challenge_id, activity, status, date, points_computed, km_distance, duration_minutes')
+          .eq('status', 'approved')
+          .eq('user_id', userId);
 
-        if (error || !Array.isArray(data)) return;
+        if (!ativo) return;
 
-        const filtrados = data.filter((w) => {
-          const sameUser = String(w.user_id || w.athlete_id || '') === String(userId);
-          const isApproved = String(w.status || '').toLowerCase() === 'approved';
-          return sameUser && isApproved;
-        });
+        if (error) {
+          console.log('Erro ao carregar treinos do calendário:', error);
+          setTreinosCarregados([]);
+          return;
+        }
 
-        setTreinosCarregados(filtrados);
+        setTreinosCarregados(Array.isArray(data) ? data : []);
       } catch (err) {
-        console.log('Erro ao carregar treinos do calendário:', err);
+        if (ativo) {
+          console.log('Erro ao carregar treinos do calendário:', err);
+          setTreinosCarregados([]);
+        }
       }
     };
 
     buscarTreinosAprovados();
-  }, [isOpen, userId]);
+
+    return () => {
+      ativo = false;
+    };
+  }, [isOpen, userId, dadosSupabase]);
 
   if (!isOpen) return null;
 
@@ -109,7 +161,7 @@ export default function TreinoCalendarioModal({ isOpen, onClose, userId, dadosSu
     <Modal transparent={true} visible={isOpen} onRequestClose={onClose} animationType="fade">
       <View style={{ flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.7)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
         <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, width: '100%', maxWidth: 390, maxHeight: '90%', padding: 16, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 20 }}>
-          
+
           {/* CABEÇALHO DO CALENDÁRIO */}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#1E3A8A', padding: 12, borderRadius: 8, marginBottom: 14 }}>
             <Text style={{ fontSize: 15, fontWeight: '700', color: '#FFFFFF' }}>📆 Calendário de Consistência</Text>
@@ -119,7 +171,7 @@ export default function TreinoCalendarioModal({ isOpen, onClose, userId, dadosSu
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false}>
-            {/* CONTROLE CONTRA-SETA DE NAVEGAÇÃO DE MESES */}
+            {/* NAVEGAÇÃO DE MESES */}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, paddingHorizontal: 4 }}>
               <TouchableOpacity onPress={navegarParaMesAnterior} style={{ backgroundColor: '#F1F5F9', paddingVertical: 6, paddingHorizontal: 12, borderRadius: 6, borderWidth: 1, borderColor: '#CBD5E1' }}>
                 <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#334155' }}>◀ Voltar</Text>
@@ -132,7 +184,7 @@ export default function TreinoCalendarioModal({ isOpen, onClose, userId, dadosSu
               </TouchableOpacity>
             </View>
 
-            {/* MATRIZ DE DIAS DA SEMANA (DOM A SÁB) */}
+            {/* DIAS DA SEMANA */}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 }}>
               {diasSemanaLabel.map((lbl) => (
                 <View key={`lbl-${lbl}`} style={{ width: '14.28%', alignItems: 'center', paddingVertical: 4 }}>
@@ -141,7 +193,7 @@ export default function TreinoCalendarioModal({ isOpen, onClose, userId, dadosSu
               ))}
             </View>
 
-            {/* MATRIZ DINÂMICA DE DIAS DO MÊS */}
+            {/* GRADE DO MÊS */}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: 1, borderTopColor: '#F1F5F9', paddingTop: 6, marginBottom: 14 }}>
               {blocosGradeCalendario.map((bloco, idx) => {
                 const treinosDia = bloco.diaNum ? obterTreinosDoDia(bloco.diaNum) : [];
@@ -185,7 +237,7 @@ export default function TreinoCalendarioModal({ isOpen, onClose, userId, dadosSu
               })}
             </View>
 
-            {/* DETALHES DOS TREINOS DO DIA SELECIONADO */}
+            {/* DETALHES DO DIA SELECIONADO */}
             {diaSelecionado && (
               <View style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 12, marginBottom: 14 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
@@ -197,36 +249,48 @@ export default function TreinoCalendarioModal({ isOpen, onClose, userId, dadosSu
                   </TouchableOpacity>
                 </View>
 
-                {diaSelecionado.treinos.map((t, i) => (
-                  <View key={t.id || i} style={{ backgroundColor: '#FFFFFF', borderRadius: 8, padding: 10, borderWidth: 1, borderColor: '#E2E8F0', marginBottom: 6 }}>
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>
-                      {t.activity || 'Treino Registrado'}
-                    </Text>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 4 }}>
-                      {t.points_computed != null && (
-                        <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#F97316' }}>
-                          🏆 {t.points_computed} pts
-                        </Text>
-                      )}
-                      {Number(t.km_distance) > 0 && (
-                        <Text style={{ fontSize: 12, color: '#475569' }}>
-                          {String(t.activity || '').includes('Passos Diários')
-                            ? `🚶 ${t.km_distance} passos`
-                            : `🏃 ${t.km_distance} km`}
-                        </Text>
-                      )}
-                      {Number(t.duration_minutes) > 0 && (
-                        <Text style={{ fontSize: 12, color: '#475569' }}>
-                          ⏱️ {t.duration_minutes} min
-                        </Text>
-                      )}
+                {diaSelecionado.treinos.map((t, i) => {
+                  const nomeLiga = mapaLigas[String(t.challenge_id || '')] || 'Liga não informada';
+                  const bonuses = detectarBonus(t);
+
+                  return (
+                    <View key={t.id || i} style={{ backgroundColor: '#FFFFFF', borderRadius: 8, padding: 10, borderWidth: 1, borderColor: '#E2E8F0', marginBottom: 6 }}>
+                      <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>
+                        🏋️ {t.activity || 'Treino Registrado'}
+                      </Text>
+                      <Text style={{ fontSize: 12, color: '#1E3A8A', fontWeight: '600', marginTop: 3 }}>
+                        🏆 Liga: {nomeLiga}
+                      </Text>
+                      <Text style={{ fontSize: 12, color: '#EA580C', fontWeight: '600', marginTop: 2 }}>
+                        ✨ Bônus: {bonuses.length > 0 ? bonuses.join(' + ') : 'Nenhum'}
+                      </Text>
+
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 6 }}>
+                        {t.points_computed != null && (
+                          <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#F97316' }}>
+                            🏅 {t.points_computed} pts
+                          </Text>
+                        )}
+                        {Number(t.km_distance) > 0 && (
+                          <Text style={{ fontSize: 12, color: '#475569' }}>
+                            {String(t.activity || '').includes('Passos Diários')
+                              ? `🚶 ${t.km_distance} passos`
+                              : `🏃 ${t.km_distance} km`}
+                          </Text>
+                        )}
+                        {Number(t.duration_minutes) > 0 && (
+                          <Text style={{ fontSize: 12, color: '#475569' }}>
+                            ⏱️ {t.duration_minutes} min
+                          </Text>
+                        )}
+                      </View>
                     </View>
-                  </View>
-                ))}
+                  );
+                })}
               </View>
             )}
 
-            {/* RESUMO DE ACUMULADOS DO MÊS VIGENTE */}
+            {/* RESUMO DO MÊS */}
             <View style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0', padding: 8, borderRadius: 8, flexDirection: 'row', justifyContent: 'space-around' }}>
               <View style={{ alignItems: 'center' }}>
                 <Text style={{ fontSize: 10, fontWeight: 'bold', color: '#64748B' }}>Dias com Treino</Text>
