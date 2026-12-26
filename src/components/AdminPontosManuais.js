@@ -24,6 +24,22 @@ const getModalidadeLabel = (mod) => {
   return map[mod] || mod;
 };
 
+const parseHoraMinutos = (horaStr) => {
+  if (!horaStr || !/^\d{2}:\d{2}$/.test(horaStr)) return null;
+  const [h, m] = horaStr.split(':').map(Number);
+  if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return h * 60 + m;
+};
+
+const calcularDuracaoMinutos = (inicioStr, fimStr) => {
+  const ini = parseHoraMinutos(inicioStr);
+  const fim = parseHoraMinutos(fimStr);
+  if (ini == null || fim == null) return null;
+  let diff = fim - ini;
+  if (diff < 0) diff += 24 * 60;
+  return diff;
+};
+
 const calcularPontosBase = (mod, minutosRaw, kmRaw) => {
   const min = Number(minutosRaw) || 0;
   const km = Number(kmRaw) || 0;
@@ -57,7 +73,8 @@ export default function AdminPontosManuais({
   atletasAtivos = [],
   onSaved = null,
 }) {
-  const [horario, setHorario] = useState('06:30');
+  const [horaInicio, setHoraInicio] = useState('06:30');
+  const [horaFim, setHoraFim] = useState('07:15');
   const [pontosEditadosManualmente, setPontosEditadosManualmente] = useState(false);
   const [bonusInquebravelAuto, setBonusInquebravelAuto] = useState(false);
   const [streakInfo, setStreakInfo] = useState({ dias: 0, meta: 5 });
@@ -76,7 +93,16 @@ export default function AdminPontosManuais({
   const ptsBonusDesperta = Number(baseRules.despertaBonusPoints || 500) || 500;
   const ptsBonusInquebravel = Number(baseRules.inquebravelBonusPoints || 1000) || 1000;
 
-  const despertaAtivo = isHorarioDesperta(horario, limiteDesperta);
+  const despertaAtivo = isHorarioDesperta(horaInicio, limiteDesperta);
+
+  // Calcula Tempo (Minutos) automaticamente a partir de Horário Início e Fim
+  useEffect(() => {
+    if (!isOpen || !states?.setManualTempo) return;
+    const diff = calcularDuracaoMinutos(horaInicio, horaFim);
+    if (diff == null) return;
+    states.setManualTempo(String(diff));
+    setPontosEditadosManualmente(false);
+  }, [isOpen, horaInicio, horaFim]);
 
   // Calcula sequência real de dias aprovados no banco para o Bônus Inquebrável
   useEffect(() => {
@@ -274,9 +300,9 @@ export default function AdminPontosManuais({
           )}
         </View>
 
-        {/* c. DATA + HORÁRIO */}
+        {/* c. DATA + HORÁRIO INÍCIO / FIM */}
         <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
-          <View style={{ flex: 1.3 }}>
+          <View style={{ flex: 1.2 }}>
             <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 }}>c. Data da Atividade *</Text>
             <View style={{ height: 38, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 6, backgroundColor: '#FFFFFF', justifyContent: 'center', paddingHorizontal: 8 }}>
               <input
@@ -287,29 +313,39 @@ export default function AdminPontosManuais({
               />
             </View>
           </View>
-          <View style={{ flex: 0.7 }}>
-            <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 }}>Horário *</Text>
+          <View style={{ flex: 0.9 }}>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 }}>Horário Início *</Text>
             <View style={{ height: 38, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 6, backgroundColor: '#FFFFFF', justifyContent: 'center', paddingHorizontal: 8 }}>
               <input
                 type="time"
-                value={horario}
-                onChange={(e) => setHorario(e.target.value)}
+                value={horaInicio}
+                onChange={(e) => setHoraInicio(e.target.value)}
+                style={{ width: '100%', border: 'none', outline: 'none', background: 'transparent', fontSize: 13, fontWeight: '700', color: '#1E3A8A' }}
+              />
+            </View>
+          </View>
+          <View style={{ flex: 0.9 }}>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 }}>Horário Fim *</Text>
+            <View style={{ height: 38, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 6, backgroundColor: '#FFFFFF', justifyContent: 'center', paddingHorizontal: 8 }}>
+              <input
+                type="time"
+                value={horaFim}
+                onChange={(e) => setHoraFim(e.target.value)}
                 style={{ width: '100%', border: 'none', outline: 'none', background: 'transparent', fontSize: 13, fontWeight: '700', color: '#1E3A8A' }}
               />
             </View>
           </View>
         </View>
 
-        {/* d/e. TEMPO E DISTÂNCIA */}
+        {/* d/e. TEMPO (AUTO) E DISTÂNCIA */}
         <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 }}>d. Tempo (Minutos)</Text>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 }}>d. Tempo (Minutos - Auto)</Text>
             <TextInput
               value={states.manualTempo}
-              onChangeText={(v) => { setPontosEditadosManualmente(false); states.setManualTempo(v); }}
-              placeholder="Ex: 45"
-              keyboardType="numeric"
-              style={{ height: 38, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 6, paddingHorizontal: 12, fontSize: 13, backgroundColor: '#FFFFFF', textAlign: 'center' }}
+              editable={false}
+              placeholder="Auto"
+              style={{ height: 38, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 6, paddingHorizontal: 12, fontSize: 13, fontWeight: '700', color: '#1E3A8A', backgroundColor: '#E2E8F0', textAlign: 'center' }}
             />
           </View>
           {(MODALIDADES_COM_KM.includes(states.manualModalidade) || states.manualModalidade === 'Passos Diários') && (
@@ -328,7 +364,7 @@ export default function AdminPontosManuais({
           )}
         </View>
 
-        {/* f. PONTUAÇÃO CALCULADA (EDITÁVEL) */}
+        {/* f. PONTUAÇÃO CALCULADA */}
         <Text style={{ fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 4 }}>f. Pontuação Base (Auto) *</Text>
         <TextInput
           value={states.manualPontos}
@@ -342,7 +378,7 @@ export default function AdminPontosManuais({
         <View style={{ backgroundColor: '#FFFFFF', borderRadius: 6, borderWidth: 1, borderColor: '#CBD5E1', padding: 10, marginBottom: 14, gap: 4 }}>
           <Text style={{ fontSize: 12, fontWeight: '700', color: '#1E3A8A' }}>g. Bônus Automáticos da Liga:</Text>
           <Text style={{ fontSize: 12, color: despertaAtivo ? '#15803D' : '#64748B' }}>
-            ⏰ O Desperta (até {limiteDesperta}): {despertaAtivo ? `Ativo (+${ptsBonusDesperta} pts)` : 'Não atingido'}
+            ⏰ O Desperta (início até {limiteDesperta}): {despertaAtivo ? `Ativo (+${ptsBonusDesperta} pts)` : 'Não atingido'}
           </Text>
           <Text style={{ fontSize: 12, color: bonusInquebravelAuto ? '#15803D' : '#64748B' }}>
             🪨 O Inquebrável ({streakInfo.dias}/{streakInfo.meta} dias): {bonusInquebravelAuto ? `Ativo (+${ptsBonusInquebravel} pts)` : 'Sequência abaixo da meta'}
