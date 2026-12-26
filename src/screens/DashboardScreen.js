@@ -110,7 +110,8 @@ export default function DashboardScreen({
       try {
         const { data, error } = await supabase
           .from('pending_workouts')
-          .select('*');
+          .select('id, user_id, athlete_id, challenge_id, league_id, status, activity, date, workout_date, created_at, points_computed, km_distance')
+          .eq('status', 'approved');
 
         if (error || !Array.isArray(data)) return;
 
