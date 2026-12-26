@@ -699,7 +699,9 @@ export default function DashboardScreen({
       />
       <TreinoCalendarioModal 
         isOpen={modalCalendarioVisivel} 
-        onClose={() => setModalCalendarioVisivel(false)} 
+        onClose={() => setModalCalendarioVisivel(false)}
+        userId={selectedProfileId || currentUser?.id}
+        challenges={challenges}
       />
 
       {/* MODAL WINDOW: EDITAR PERFIL DO ATLETA */}
