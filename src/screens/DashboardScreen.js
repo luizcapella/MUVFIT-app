@@ -703,13 +703,13 @@ const [savingProfile, setSavingProfile] = useState(false);
         <Text style={{ fontSize: 12, color: '#64748B', fontWeight: 'bold' }}>{isAthleteGalleryOpen ? '▲ RECOLHER' : '▼ EXPANDIR'}</Text>
       </TouchableOpacity>
 
-     {isAthleteGalleryOpen && (
-        <View style={{ marginBottom: 20 }}>
-          <AthleteGallery
+     <AthleteGallery
             isOpen={isAthleteGalleryOpen}
             setIsOpen={setIsAthleteGalleryOpen}
             userId={targetUserId}
+            currentUser={currentUser}
             isOwner={isOwner}
+            challenges={challenges}
           />
         </View>
       )}
