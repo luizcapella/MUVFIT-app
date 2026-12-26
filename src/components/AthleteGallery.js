@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, Image, ScrollView, Modal, TextInput, Alert } from 'react-native';
 import { supabase } from '../../supabaseClient';
 
@@ -23,33 +23,46 @@ export default function AthleteGallery({
   const [novaFotoUrl, setNovaFotoUrl] = useState('');
   const [enviando, setEnviando] = useState(false);
 
+  const isLoadingRef = useRef(false);
+  const targetUserId = userId || currentUser?.id || '';
   const isOwner = !userId || String(userId) === String(currentUser?.id);
-  const storageKey = `${STORAGE_PREFIX}${userId || currentUser?.id || 'anon'}`;
+  const storageKey = `${STORAGE_PREFIX}${targetUserId || 'anon'}`;
 
   useEffect(() => {
     if (!isOpen) return;
+    if (isLoadingRef.current) return;
+
+    let cancelled = false;
 
     const carregarGaleria = async () => {
+      isLoadingRef.current = true;
       setCarregando(true);
       try {
         // 1. Fotos locais (postagens manuais de vida saudável)
         if (typeof window !== 'undefined' && window.localStorage) {
           const saved = window.localStorage.getItem(storageKey);
-          setFotosExtras(saved ? JSON.parse(saved) : []);
+          if (!cancelled) {
+            setFotosExtras(saved ? JSON.parse(saved) : []);
+          }
         }
 
-        // 2. Fotos de treinos aprovados vindas do Supabase
-        const { data, error } = await supabase
+        // 2. Fotos de treinos aprovados vindas do Supabase (filtradas no banco)
+        let query = supabase
           .from('pending_workouts')
-          .select('*');
+          .select('*')
+          .eq('status', 'approved');
 
-        if (!error && Array.isArray(data)) {
+        if (targetUserId) {
+          query = query.eq('user_id', targetUserId);
+        }
+
+        const { data, error } = await query;
+
+        if (!cancelled && !error && Array.isArray(data)) {
           const filtradas = data
             .filter((w) => {
-              const sameUser = !userId || String(w.user_id || w.athlete_id || '') === String(userId);
-              const isApproved = String(w.status || '').toLowerCase() === 'approved';
-              const foto = w.photo_url || w.image_url || w.evidence_url || w.proof_url || w.avatar_url;
-              return sameUser && isApproved && Boolean(foto);
+              const foto = w.evidence_url || w.photo_url || w.image_url || w.proof_url || w.avatar_url;
+              return Boolean(foto);
             })
             .map((w) => {
               const leagueId = String(w.challenge_id || w.league_id || '');
@@ -60,11 +73,11 @@ export default function AthleteGallery({
 
               return {
                 id: `workout-${w.id}`,
-                url: w.photo_url || w.image_url || w.evidence_url || w.proof_url,
+                url: w.evidence_url || w.photo_url || w.image_url || w.proof_url,
                 modalidade: w.activity || 'Treino Aprovado',
                 data: dataBR,
                 leagueId,
-                leagueName: leagueObj?.title || w.challenge_title || (leagueId ? 'Ver Liga' : '')
+                leagueName: leagueObj?.title || leagueObj?.name || w.challenge_title || (leagueId ? 'Ver Liga' : '')
               };
             });
 
@@ -73,12 +86,17 @@ export default function AthleteGallery({
       } catch (err) {
         console.log('Erro ao carregar galeria do atleta:', err);
       } finally {
-        setCarregando(false);
+        isLoadingRef.current = false;
+        if (!cancelled) setCarregando(false);
       }
     };
 
     carregarGaleria();
-  }, [isOpen, userId, challenges, storageKey]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, targetUserId, storageKey]);
 
   if (!isOpen) return null;
 
@@ -138,25 +156,40 @@ export default function AthleteGallery({
         modalidade: novaLegenda.trim() || 'Vida Saudável',
         data: dataBR,
         leagueId: ligaSelecionada || '',
-        leagueName: leagueObj?.title || ''
+        leagueName: leagueObj?.title || leagueObj?.name || ''
       };
 
-      // Salva localmente para exibição imediata na galeria
       const atualizada = [novoPost, ...fotosExtras];
       setFotosExtras(atualizada);
       if (typeof window !== 'undefined' && window.localStorage) {
         window.localStorage.setItem(storageKey, JSON.stringify(atualizada));
       }
 
-      // Se marcou uma liga, tenta publicar também no Feed da liga no Supabase
-      if (ligaSelecionada) {
-        await supabase.from('feed_posts').insert([{
-          user_id: currentUser?.id,
-          league_id: ligaSelecionada,
-          image_url: novaFotoUrl,
+      if (ligaSelecionada && currentUser?.id) {
+        const { error: feedErr } = await supabase.from('feed_posts').insert([{
+          id: `gallery_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          user_id: String(currentUser.id),
+          challenge_id: String(ligaSelecionada),
+          user_name: currentUser?.full_name || currentUser?.nickname || 'Atleta',
+          user_nickname: currentUser?.nickname || '',
+          user_avatar: currentUser?.avatar_url || 'https://picsum.photos/100',
+          activity_type: 'Vida Saudável',
+          activity: 'Vida Saudável',
           caption: novaLegenda.trim() || 'Compartilhou um momento de vida saudável!',
-          created_at: new Date().toISOString()
+          photo_evidence: novaFotoUrl,
+          all_photos: [novaFotoUrl],
+          duration_minutes: 0,
+          points_to_ranking: 0,
+          points_to_bank: 0,
+          status: 'approved',
+          created_at: new Date().toISOString(),
+          likes: 0,
+          comments: []
         }]);
+
+        if (feedErr) {
+          console.log('Aviso ao publicar foto extra no feed_posts:', feedErr);
+        }
       }
 
       setNovaFotoUrl('');
@@ -174,7 +207,6 @@ export default function AthleteGallery({
 
   return (
     <View style={{ backgroundColor: '#F1F5F9', borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0', padding: 12 }}>
-      {/* BARRA SUPERIOR COM BOTÃO DE POSTAR */}
       {isOwner && (
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 10 }}>
           <TouchableOpacity
@@ -188,7 +220,6 @@ export default function AthleteGallery({
         </View>
       )}
 
-      {/* GRADE DE MINIATURAS */}
       <ScrollView style={{ maxHeight: 340 }} nestedScrollEnabled={true}>
         {carregando ? (
           <Text style={{ padding: 12, fontSize: 13, color: '#64748B', textAlign: 'center' }}>
@@ -217,7 +248,6 @@ export default function AthleteGallery({
                     {item.data}
                   </Text>
 
-                  {/* LINK CLICÁVEL COM O NOME DA LIGA -> ABRE RANKING */}
                   {Boolean(item.leagueId) && (
                     <TouchableOpacity
                       onPress={() => {
@@ -239,7 +269,6 @@ export default function AthleteGallery({
         )}
       </ScrollView>
 
-      {/* MODAL PARA POSTAR NOVA FOTO */}
       <Modal transparent={true} visible={modalPostAberto} animationType="fade" onRequestClose={() => setModalPostAberto(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.7)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
           <View style={{ backgroundColor: '#FFFFFF', width: '100%', maxWidth: 400, borderRadius: 12, padding: 16 }}>
@@ -310,7 +339,7 @@ export default function AthleteGallery({
                     }}
                   >
                     <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#FFFFFF' : '#334155' }}>
-                      {c.title}
+                      {c.title || c.name || 'Liga'}
                     </Text>
                   </TouchableOpacity>
                 );
