@@ -669,8 +669,7 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
           if (dayTotalAfter > cap) {
             bankDelta = Math.max(0, dayTotalAfter - Math.max(cap, dayTotalBefore));
           }
-        }
-
+        
         // Tenta persistir o banco na liga do atleta sem quebrar se a coluna ainda não existir
         let bankSaved = 0;
         if (bankDelta > 0 && workout.challenge_id && workout.user_id) {
