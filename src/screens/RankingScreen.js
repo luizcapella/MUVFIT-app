@@ -207,7 +207,9 @@ const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
 // Busca treinos aprovados para somar pontos/desempate por temporada
       const { data: allWorkouts } = await supabase
         .from('pending_workouts')
-        .select('*');
+        .select('id, user_id, athlete_id, challenge_id, league_id, activity, date, points_computed, km_distance, duration_minutes, total_minutes, status')
+        .eq('status', 'approved')
+        .eq('challenge_id', currentLeagueId);
       if (Array.isArray(allWorkouts)) {
         const filteredLeagueWorkouts = allWorkouts.filter((w) => {
           const sameLeague = String(w.challenge_id || w.league_id || '') === String(currentLeagueId);
