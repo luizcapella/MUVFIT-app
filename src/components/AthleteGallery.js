@@ -50,19 +50,10 @@ export default function AthleteGallery({
           .eq('status', 'approved')
           .eq('user_id', targetUserId);
 
-        if (!byUser.error && Array.isArray(byUser.data) && byUser.data.length > 0) {
+        if (!byUser.error && Array.isArray(byUser.data)) {
           rows = byUser.data;
-        } else {
-          const byAthlete = await supabase
-            .from('pending_workouts')
-            .select('*')
-            .eq('status', 'approved')
-            .eq('athlete_id', targetUserId);
-
-          if (!byAthlete.error && Array.isArray(byAthlete.data)) {
-            rows = byAthlete.data;
-          }
         }
+      }
       } else {
         const allApproved = await supabase
           .from('pending_workouts')
