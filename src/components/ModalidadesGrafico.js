@@ -40,7 +40,7 @@ export default function ModalidadesGrafico({
       try {
         const { data, error } = await supabase
           .from('pending_workouts')
-          .select('user_id, activity, status, date, points_computed, duration_minutes, km_distance')
+          .select('user_id, challenge_id, activity, status, date, points_computed, duration_minutes, km_distance')
           .eq('status', 'approved')
           .eq('user_id', userId);
 
