@@ -40,9 +40,9 @@ export default function TempoAtividadeGrafico({
       try {
         const { data, error } = await supabase
           .from('pending_workouts')
-          .select('user_id, activity, status, date, duration_minutes, total_minutes, challenge_id, league_id')
+          .select('user_id, activity, status, date, duration_minutes, challenge_id')
           .eq('status', 'approved')
-          .eq('user_id', userId);;
+          .eq('user_id', userId);
 
         if (!error && Array.isArray(data)) {
           const filtrados = data.filter((w) => {
