@@ -26,23 +26,60 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
   // 🎯 Seletor exclusivo de liga dentro do Painel Admin
   const [adminLeagueId, setAdminLeagueId] = useState(null);
   const [isAdminLeaguePickerOpen, setIsAdminLeaguePickerOpen] = useState(false);
-
-  // Define automaticamente a primeira liga disponível assim que carregar
+  const [adminMembershipLeagueIds, setAdminMembershipLeagueIds] = useState([]);
+  
+  // Define automaticamente a primeira liga administrável disponível
   useEffect(() => {
-    if (!adminLeagueId && Array.isArray(challenges) && challenges.length > 0) {
-      setAdminLeagueId(challenges[0].id);
+    if (adminChallenges.length === 0) {
+      if (adminLeagueId !== null) setAdminLeagueId(null);
+      return;
     }
-  }, [challenges, adminLeagueId]);
-
-  const currentAdminLeague = challenges?.find(c => c.id === adminLeagueId) || null;
+    const stillAllowed = adminChallenges.some(c => String(c.id) === String(adminLeagueId));
+    if (!adminLeagueId || !stillAllowed) {
+      setAdminLeagueId(adminChallenges[0].id);
+    }
+  }, [adminChallenges, adminLeagueId]);
+  const currentAdminLeague = adminChallenges?.find(c => String(c.id) === String(adminLeagueId)) || null;
   const currentAdminLeagueLabel = currentAdminLeague?.title || currentAdminLeague?.name || 'Selecione uma liga';
+  const currentUserId = currentUser?.id ? String(currentUser.id) : null;
+
+  const adminChallenges = React.useMemo(() => {
+    if (!currentUserId || !Array.isArray(challenges)) return [];
+    return challenges.filter((league) => {
+      const ownerId = league?.creator_id || league?.created_by || league?.owner_id || league?.user_id;
+      const isCreator = ownerId && String(ownerId) === currentUserId;
+      const isPrivilegedAdmin = adminMembershipLeagueIds.includes(String(league?.id));
+      return Boolean(isCreator || isPrivilegedAdmin);
+    });
+  }, [challenges, currentUserId, adminMembershipLeagueIds]);
   useEffect(() => {
     if (currentAdminLeague) {
       setManualLigaSelecionada(currentAdminLeague);
       setManualAtletaSelecionado(null);
     }
   }, [adminLeagueId]);
+     useEffect(() => {
+    let active = true;
+    const loadAdminMembershipLeagues = async () => {
+      if (!currentUserId) {
+        if (active) setAdminMembershipLeagueIds([]);
+        return;
+      }
+      const { data, error } = await supabase
+        .from('league_memberships')
+        .select('league_id')
+        .eq('user_id', currentUserId)
+        .eq('is_admin', true);
 
+      if (!active || error) return;
+      const ids = (data || []).map((row) => String(row.league_id));
+      setAdminMembershipLeagueIds(ids);
+    };
+    loadAdminMembershipLeagues();
+    return () => {
+      active = false;
+    };
+  }, [currentUserId]);
   // 💾 SALVA TODAS AS REGRAS DA LIGA SELECIONADA NO SUPABASE
   async function handleSaveLeagueRules() {
     if (!adminLeagueId) {
@@ -757,6 +794,10 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
   }
 // 6. PRIVILÉGIOS: TORNAR OU REMOVER ADMINISTRADOR DA LIGA
   async function handleToggleAdmin(membro) {
+    if (!currentAdminLeague) {
+      alert('Sem permissão de administrador nesta liga.');
+      return;
+    }
     try {
       const novoValor = !Boolean(membro.is_admin);
       const { error } = await supabase
@@ -775,26 +816,33 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
     w => !adminLeagueId || String(w.challenge_id) === String(adminLeagueId)
   );
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      
-     
-      {/* 2º SEÇÃO MANTIDA INTEGRALMENTE: PAINEL DE MODERAÇÃO ADMINISTRATIVA */}
-      <Text style={styles.pageTitle}>🛡️ Painel de Moderação Administrativa</Text>
-      <Text style={styles.pageSubtitle}>Fiscalize as evidências de imagem para liberar a pontuação oficial.</Text>
-  {/* 🎯 SELETOR EXCLUSIVO DE LIGA PARA ADMINISTRAÇÃO INDIVIDUALIZADA */}
-      <View style={{ backgroundColor: '#FFFFFF', borderRadius: 10, borderWidth: 1, borderColor: '#CBD5E1', padding: 12, marginBottom: 14 }}>
-        <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#1E3A8A', marginBottom: 6 }}>
-          🛡️ Selecione a Liga para Administrar:
-        </Text>
-        <TouchableOpacity
-          onPress={() => setIsAdminLeaguePickerOpen(true)}
-          style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, paddingHorizontal: 12, height: 42, justifyContent: 'center' }}
-        >
-          <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#F97316' }}>
-            {currentAdminLeagueLabel} ▾
+    <>
+      {adminChallenges.length === 0 ? (
+        <ScrollView contentContainerStyle={styles.container}>
+          <Text style={styles.pageTitle}>🛡️ Painel de Moderação Administrativa</Text>
+          <Text style={styles.pageSubtitle}>
+            Acesso restrito: não é criador nem administrador autorizado em nenhuma liga.
           </Text>
-        </TouchableOpacity>
-      </View>
+        </ScrollView>
+      ) : (
+        <ScrollView contentContainerStyle={styles.container}>
+          {/* 2º SEÇÃO MANTIDA INTEGRALMENTE: PAINEL DE MODERAÇÃO ADMINISTRATIVA */}
+          <Text style={styles.pageTitle}>🛡️ Painel de Moderação Administrativa</Text>
+          <Text style={styles.pageSubtitle}>Fiscalize as evidências de imagem para liberar a pontuação oficial.</Text>
+          {/* 🎯 SELETOR EXCLUSIVO DE LIGA PARA ADMINISTRAÇÃO INDIVIDUALIZADA */}
+          <View style={{ backgroundColor: '#FFFFFF', borderRadius: 10, borderWidth: 1, borderColor: '#CBD5E1', padding: 12, marginBottom: 14 }}>
+            <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#1E3A8A', marginBottom: 6 }}>
+              🛡️ Selecione a Liga para Administrar:
+            </Text>
+            <TouchableOpacity
+              onPress={() => setIsAdminLeaguePickerOpen(true)}
+              style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, paddingHorizontal: 12, height: 42, justifyContent: 'center' }}
+            >
+              <Text style={{ fontSize: 13, fontWeight: 'bold', color: '#F97316' }}>
+                {currentAdminLeagueLabel} ▾
+              </Text>
+            </TouchableOpacity>
+          </View>
 
       {/* Modal com a lista das ligas para o Admin escolher */}
       <Modal visible={isAdminLeaguePickerOpen} transparent={true} animationType="fade">
@@ -808,7 +856,12 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
               Selecione a Liga para Gerenciar:
             </Text>
             <ScrollView style={{ maxHeight: 260 }}>
-              {(challenges || []).map((league) => {
+              {adminChallenges.length === 0 ? (
+  <Text style={{ fontSize: 13, color: '#64748B', paddingVertical: 12, textAlign: 'center' }}>
+    Você não possui permissão de administrador em nenhuma liga.
+  </Text>
+) : (
+  adminChallenges.map((league) => {
                 const isSelected = league.id === adminLeagueId;
                 const label = league.title || league.name || 'Liga';
                 return (
@@ -1575,6 +1628,8 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
         </View>
       </Modal>  
 </ScrollView>
+      )}
+    </>
   );
 }
 const styles = StyleSheet.create({
