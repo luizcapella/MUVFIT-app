@@ -53,8 +53,7 @@ export default function AthleteGallery({
         if (!byUser.error && Array.isArray(byUser.data)) {
           rows = byUser.data;
         }
-      }
-      } else {
+        } else {
         const allApproved = await supabase
           .from('pending_workouts')
           .select('*')
