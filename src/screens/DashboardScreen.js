@@ -589,9 +589,12 @@ const [savingProfile, setSavingProfile] = useState(false);
 
       {isAthleteGoalsOpen && (
         <View style={{ marginBottom: 16 }}>
-          <AthleteGoals 
-            isOpen={isAthleteGoalsOpen} 
-            setIsOpen={setIsAthleteGoalsOpen} 
+          <AthleteGoals
+            isOpen={isAthleteGoalsOpen}
+            setIsOpen={setIsAthleteGoalsOpen}
+            userId={targetUserId}
+            isOwner={isOwner}
+            readOnly={!isOwner}
           />
         </View>
       )}
@@ -700,11 +703,13 @@ const [savingProfile, setSavingProfile] = useState(false);
         <Text style={{ fontSize: 12, color: '#64748B', fontWeight: 'bold' }}>{isAthleteGalleryOpen ? '▲ RECOLHER' : '▼ EXPANDIR'}</Text>
       </TouchableOpacity>
 
-      {isAthleteGalleryOpen && (
+     {isAthleteGalleryOpen && (
         <View style={{ marginBottom: 20 }}>
-          <AthleteGallery 
-            isOpen={isAthleteGalleryOpen} 
-            setIsOpen={setIsAthleteGalleryOpen} 
+          <AthleteGallery
+            isOpen={isAthleteGalleryOpen}
+            setIsOpen={setIsAthleteGalleryOpen}
+            userId={targetUserId}
+            isOwner={isOwner}
           />
         </View>
       )}
