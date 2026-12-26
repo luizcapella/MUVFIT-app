@@ -672,6 +672,7 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
         }
 
         // Tenta persistir o banco na liga do atleta sem quebrar se a coluna ainda não existir
+        let bankSaved = 0;
         if (bankDelta > 0 && workout.challenge_id && workout.user_id) {
           try {
             const { data: memRow } = await supabase
@@ -683,35 +684,62 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
 
             if (memRow) {
               const currentBank = Number(memRow.bank_points) || 0;
-              await supabase
+              const { error: bankUpdateError } = await supabase
                 .from('league_memberships')
                 .update({ bank_points: currentBank + bankDelta })
                 .eq('id', memRow.id);
+
+              if (!bankUpdateError) {
+                bankSaved = bankDelta;
+              }
             }
           } catch (bankErr) {
             console.log('Aviso ao atualizar bank_points em league_memberships:', bankErr);
           }
         }
 
-        const { error: feedError } = await supabase.from('feed_posts').insert([
-          {
-            user_id: workout.user_id,
-            challenge_id: workout.challenge_id,
+        const fotosEvidencia = [
+          workout.evidence_url,
+          workout.foto1,
+          workout.foto2,
+          workout.foto3,
+        ].filter(Boolean);
+
+        const rankingPts = Math.max(0, workoutPts - bankSaved);
+
+        try {
+          const payloadFeedPost = {
+            id: `post_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            challenge_id: String(workout.challenge_id || adminLeagueId || ''),
+            user_id: String(workout.user_id),
             user_name: workout.user_name || userProfile?.full_name || userProfile?.nickname || 'Atleta',
             user_nickname: workout.user_nickname || userProfile?.nickname || '',
             user_avatar: workout.user_avatar || userProfile?.avatar_url || 'https://picsum.photos',
-            activity: workout.activity,
+            activity_type: workout.activity || 'Treino',
+            activity: workout.activity || 'Treino',
             caption: workout.caption || '',
-            image_url: workout.evidence_url || '',
-            points: workoutPts,
-            likes_count: 0
-          }
-        ]);
+            photo_evidence: fotosEvidencia[0] || null,
+            all_photos: fotosEvidencia,
+            duration_minutes: Number(workout.duration_minutes) || 0,
+            points_to_ranking: rankingPts,
+            points_to_bank: bankSaved,
+            status: 'approved',
+            created_at: new Date().toISOString(),
+            likes: 0,
+            comments: [],
+          };
 
-        if (feedError) {
-          alert('Treino aprovado, mas erro ao publicar no Feed: ' + feedError.message);
+          const { error: feedError } = await supabase
+            .from('feed_posts')
+            .insert([payloadFeedPost]);
+
+          if (feedError) {
+            alert('Treino aprovado, mas erro ao publicar no Feed: ' + feedError.message);
+          }
+        } catch (feedErr) {
+          console.log('Falha isolada ao publicar no feed_posts:', feedErr);
+          alert('Treino aprovado, mas erro ao publicar no Feed: ' + (feedErr?.message || feedErr));
         }
-      }
 
       alert(
         newStatus === 'approved'
