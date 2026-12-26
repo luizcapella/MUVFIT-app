@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, Image, ScrollView, Modal, TextInput, Alert, Platform } from 'react-native';
 import { supabase } from '../../supabaseClient';
 
@@ -25,31 +25,21 @@ export default function AthleteGallery({
   const [novaFotoUrl, setNovaFotoUrl] = useState('');
   const [enviando, setEnviando] = useState(false);
 
-  const targetUserId = userId || currentUser?.id || '';
+  const fetchedOnceRef = useRef(false);
+  const challengesRef = useRef(challenges);
+  challengesRef.current = challenges;
+
+  const targetUserId = String(userId || currentUser?.id || '');
   const isOwner = !userId || String(userId) === String(currentUser?.id);
   const storageKey = `${STORAGE_PREFIX}${targetUserId || 'anon'}`;
 
-  useEffect(() => {
-    if (!isOpen) {
-      setCarregando(false);
-      return;
-    }
+  const carregarFotosSupabase = async () => {
+    setCarregando(true);
+    try {
+      const listaChallenges = challengesRef.current || [];
+      let rows = [];
 
-    let cancelled = false;
-
-    const carregarGaleria = async () => {
-      setCarregando(true);
-      try {
-        // 1. Fotos locais (postagens manuais de vida saudável)
-        if (typeof window !== 'undefined' && window.localStorage) {
-          const saved = window.localStorage.getItem(storageKey);
-          if (!cancelled) {
-            setFotosExtras(saved ? JSON.parse(saved) : []);
-          }
-        }
-
-        // 2. Fotos de treinos aprovados vindas do Supabase (com fallback de coluna)
-        let rows = [];
+      if (targetUserId) {
         const byUser = await supabase
           .from('pending_workouts')
           .select('*')
@@ -58,7 +48,7 @@ export default function AthleteGallery({
 
         if (!byUser.error && Array.isArray(byUser.data) && byUser.data.length > 0) {
           rows = byUser.data;
-        } else if (targetUserId) {
+        } else {
           const byAthlete = await supabase
             .from('pending_workouts')
             .select('*')
@@ -69,46 +59,67 @@ export default function AthleteGallery({
             rows = byAthlete.data;
           }
         }
+      } else {
+        const allApproved = await supabase
+          .from('pending_workouts')
+          .select('*')
+          .eq('status', 'approved')
+          .limit(60);
 
-        if (cancelled) return;
-
-        const filtradas = rows
-          .filter((w) => {
-            const foto = w.evidence_url || w.photo_url || w.image_url || w.proof_url || w.avatar_url;
-            return Boolean(foto);
-          })
-          .map((w) => {
-            const leagueId = String(w.challenge_id || w.league_id || '');
-            const leagueObj = (challenges || []).find((c) => String(c.id) === leagueId);
-            const rawDate = String(w.workout_date || w.date || w.created_at || '').slice(0, 10);
-            const parts = rawDate.split('-');
-            const dataBR = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : rawDate;
-
-            return {
-              id: `workout-${w.id}`,
-              url: w.evidence_url || w.photo_url || w.image_url || w.proof_url,
-              modalidade: w.activity || 'Treino Aprovado',
-              data: dataBR,
-              leagueId,
-              leagueName: leagueObj?.title || leagueObj?.name || w.challenge_title || (leagueId ? 'Ver Liga' : ''),
-              isExtra: false
-            };
-          });
-
-        setFotosTreinos(filtradas);
-      } catch (err) {
-        console.log('Erro ao carregar galeria do atleta:', err);
-      } finally {
-        if (!cancelled) setCarregando(false);
+        if (!allApproved.error && Array.isArray(allApproved.data)) {
+          rows = allApproved.data;
+        }
       }
-    };
 
-    carregarGaleria();
+      const filtradas = rows
+        .filter((w) => Boolean(w.evidence_url || w.photo_url || w.image_url || w.proof_url || w.avatar_url))
+        .map((w) => {
+          const leagueId = String(w.challenge_id || w.league_id || '');
+          const leagueObj = listaChallenges.find((c) => String(c.id) === leagueId);
+          const rawDate = String(w.workout_date || w.date || w.created_at || '').slice(0, 10);
+          const parts = rawDate.split('-');
+          const dataBR = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : rawDate;
 
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, targetUserId, storageKey, challenges]);
+          return {
+            id: `workout-${w.id}`,
+            url: w.evidence_url || w.photo_url || w.image_url || w.proof_url || w.avatar_url,
+            modalidade: w.activity || 'Treino Aprovado',
+            data: dataBR,
+            leagueId,
+            leagueName: leagueObj?.title || leagueObj?.name || w.challenge_title || (leagueId ? 'Ver Liga' : ''),
+            isExtra: false
+          };
+        });
+
+      setFotosTreinos(filtradas);
+    } catch (err) {
+      console.log('Erro ao carregar galeria:', err);
+    } finally {
+      setCarregando(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isOpen) {
+      fetchedOnceRef.current = false;
+      setCarregando(false);
+      return;
+    }
+
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const saved = window.localStorage.getItem(storageKey);
+        setFotosExtras(saved ? JSON.parse(saved) : []);
+      } catch {
+        setFotosExtras([]);
+      }
+    }
+
+    if (!fetchedOnceRef.current) {
+      fetchedOnceRef.current = true;
+      carregarFotosSupabase();
+    }
+  }, [isOpen, targetUserId, storageKey]);
 
   if (!isOpen) return null;
 
@@ -128,7 +139,7 @@ export default function AthleteGallery({
     }
   };
 
-  const removerFotoExtra = async (postId) => {
+  const removerFotoExtra = (postId) => {
     const executarRemocao = () => {
       const atualizada = fotosExtras.filter((item) => item.id !== postId);
       setFotosExtras(atualizada);
@@ -138,8 +149,7 @@ export default function AthleteGallery({
     };
 
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      const ok = window.confirm('Deseja apagar esta foto da galeria?');
-      if (ok) executarRemocao();
+      if (window.confirm('Deseja apagar esta foto da galeria?')) executarRemocao();
       return;
     }
 
@@ -260,8 +270,18 @@ export default function AthleteGallery({
 
   return (
     <View style={{ backgroundColor: '#F1F5F9', borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0', padding: 12 }}>
-      {isOwner && (
-        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 10 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+        <TouchableOpacity
+          onPress={carregarFotosSupabase}
+          disabled={carregando}
+          style={{ backgroundColor: '#E2E8F0', paddingVertical: 7, paddingHorizontal: 10, borderRadius: 6 }}
+        >
+          <Text style={{ color: '#1E3A8A', fontSize: 11, fontWeight: '700' }}>
+            {carregando ? '⏳ Atualizando...' : '🔄 Atualizar'}
+          </Text>
+        </TouchableOpacity>
+
+        {isOwner && (
           <TouchableOpacity
             onPress={() => setModalPostAberto(true)}
             style={{ backgroundColor: '#F97316', paddingVertical: 8, paddingHorizontal: 14, borderRadius: 6 }}
@@ -270,11 +290,11 @@ export default function AthleteGallery({
               📸 + Postar Foto (Vida Saudável)
             </Text>
           </TouchableOpacity>
-        </View>
-      )}
+        )}
+      </View>
 
       <ScrollView style={{ maxHeight: 340 }} nestedScrollEnabled={true}>
-        {carregando ? (
+        {carregando && todasAsFotos.length === 0 ? (
           <Text style={{ padding: 12, fontSize: 13, color: '#64748B', textAlign: 'center' }}>
             Carregando fotos...
           </Text>
