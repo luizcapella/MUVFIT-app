@@ -33,7 +33,7 @@ import ConfigScreen from './src/screens/ConfigScreen';
 export default function App() {
   const [session, setSession] = useState(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
-
+  const fetchingSupabaseRef = React.useRef(false);
   const [isSignUp, setIsSignUp] = useState(false);
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
@@ -438,6 +438,8 @@ export default function App() {
   }, [currentUser?.id]);
 
   async function fetchDataFromSupabase() {
+    if (fetchingSupabaseRef.current) return;
+fetchingSupabaseRef.current = true;
     try {
           
            // Busca em tempo real da tabela nova challenges_v2
@@ -486,7 +488,9 @@ export default function App() {
       if (!pendingError && pendingData) setPendingWorkouts(pendingData);
     } catch (err) {
       console.log('Erro ao carregar do Supabase:', err);
-    }
+    } finally {
+  fetchingSupabaseRef.current = false;
+}
   }
 
   async function handleSignOut() {
