@@ -82,15 +82,56 @@ export default function DashboardScreen({
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isLeaguePickerOpen, setIsLeaguePickerOpen] = useState(false);
   const isOwner = !selectedProfileId || selectedProfileId === currentUser?.id;
-
+  const targetUserId = selectedProfileId || currentUser?.id;
   // Estados dos campos do Perfil do Atleta
-  const [profileName, setProfileName] = useState(currentUser?.name || '');
-  const [profileNickname, setProfileNickname] = useState(currentUser?.nickname || '');
-  const [profileBirthDate, setProfileBirthDate] = useState(currentUser?.birth_date || '');
-  const [profileGender, setProfileGender] = useState(currentUser?.gender || 'Masculino');
-  const [profileAvatar, setProfileAvatar] = useState(currentUser?.avatar || '');
-  const [savingProfile, setSavingProfile] = useState(false);
+const [profileName, setProfileName] = useState('');
+const [profileNickname, setProfileNickname] = useState('');
+const [profileBirthDate, setProfileBirthDate] = useState('');
+const [profileGender, setProfileGender] = useState('Masculino');
+const [profileAvatar, setProfileAvatar] = useState('');
+const [savingProfile, setSavingProfile] = useState(false);
 
+  useEffect(() => {
+    let active = true;
+
+    const loadProfileData = async () => {
+      if (!targetUserId) return;
+
+      if (isOwner && !selectedProfileId && currentUser) {
+        setProfileName(currentUser.full_name || currentUser.name || '');
+        setProfileNickname(currentUser.nickname || '');
+        setProfileBirthDate(currentUser.birth_date || '');
+        setProfileGender(currentUser.gender || 'Masculino');
+        setProfileAvatar(currentUser.avatar_url || currentUser.avatar || '');
+      }
+
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, full_name, nickname, birth_date, gender, avatar_url')
+        .eq('id', targetUserId)
+        .maybeSingle();
+
+      if (!active || error || !data) return;
+
+      let formattedBirth = data.birth_date || '';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(formattedBirth)) {
+        const [y, m, d] = formattedBirth.split('-');
+        formattedBirth = `${d}/${m}/${y}`;
+      }
+
+      setProfileName(data.full_name || '');
+      setProfileNickname(data.nickname || '');
+      setProfileBirthDate(formattedBirth);
+      setProfileGender(data.gender || 'Masculino');
+      setProfileAvatar(data.avatar_url || '');
+    };
+
+    loadProfileData();
+    return () => {
+      active = false;
+    };
+  }, [targetUserId, selectedProfileId, isOwner, currentUser]);
+  
   // Estado da Liga Selecionada no filtro individualizado
   const [selectedLeagueFilter, setSelectedLeagueFilter] = useState('all');
   
