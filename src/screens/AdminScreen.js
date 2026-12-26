@@ -857,34 +857,34 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
             </Text>
             <ScrollView style={{ maxHeight: 260 }}>
               {adminChallenges.length === 0 ? (
-  <Text style={{ fontSize: 13, color: '#64748B', paddingVertical: 12, textAlign: 'center' }}>
-    Você não possui permissão de administrador em nenhuma liga.
-  </Text>
-) : (
-  adminChallenges.map((league) => {
-                const isSelected = league.id === adminLeagueId;
-                const label = league.title || league.name || 'Liga';
-                return (
-                  <TouchableOpacity
-                    key={league.id}
-                    onPress={() => {
-                      setAdminLeagueId(league.id);
-                      setIsAdminLeaguePickerOpen(false);
-                    }}
-                    style={{
-                      paddingVertical: 12,
-                      paddingHorizontal: 10,
-                      borderRadius: 6,
-                      marginBottom: 4,
-                      backgroundColor: isSelected ? '#FFF7ED' : 'transparent'
-                    }}
-                  >
-                    <Text style={{ fontSize: 13, fontWeight: isSelected ? 'bold' : '500', color: isSelected ? '#EA580C' : '#334155' }}>
-                      {label} {isSelected && '✓'}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
+                <Text style={{ fontSize: 13, color: '#64748B', paddingVertical: 12, textAlign: 'center' }}>
+                  Você não possui permissão de administrador em nenhuma liga.
+                </Text>
+              ) : (
+                adminChallenges.map((league) => {
+                  const isSelected = league.id === adminLeagueId;
+                  const label = league.title || league.name || 'Liga';
+                  return (
+                    <TouchableOpacity
+                      key={league.id}
+                      onPress={() => {
+                        setAdminLeagueId(league.id);
+                        setIsAdminLeaguePickerOpen(false);
+                      }}
+                      style={{
+                        paddingVertical: 12,
+                        paddingHorizontal: 10,
+                        borderRadius: 6,
+                        marginBottom: 4,
+                        backgroundColor: isSelected ? '#FFF7ED' : 'transparent'
+                      }}
+                    >
+                      <Text style={{ fontSize: 13, fontWeight: isSelected ? 'bold' : '500', color: isSelected ? '#EA580C' : '#334155' }}>
+                        {label} {isSelected && '✓'}
+                      </Text>
+                    </TouchableOpacity>
+                 );
+            })}
             </ScrollView>
             <TouchableOpacity
               onPress={() => setIsAdminLeaguePickerOpen(false)}
