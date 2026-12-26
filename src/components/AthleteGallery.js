@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, Image, ScrollView, Modal, TextInput, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, Image, ScrollView, Modal, TextInput, Alert, Platform } from 'react-native';
 import { supabase } from '../../supabaseClient';
 
 const STORAGE_PREFIX = 'muvfit_gallery_posts_v1_';
@@ -10,7 +10,9 @@ export default function AthleteGallery({
   userId,
   currentUser,
   challenges = [],
-  onOpenLeagueRanking
+  onOpenLeagueRanking,
+  onSelectLeague,
+  setActiveChallengeId
 }) {
   const [fotosTreinos, setFotosTreinos] = useState([]);
   const [fotosExtras, setFotosExtras] = useState([]);
@@ -46,26 +48,34 @@ export default function AthleteGallery({
           }
         }
 
-        // 2. Fotos de treinos aprovados vindas do Supabase
-        const { data, error } = await supabase
+        // 2. Fotos de treinos aprovados vindas do Supabase (com fallback de coluna)
+        let rows = [];
+        const byUser = await supabase
           .from('pending_workouts')
           .select('*')
-          .eq('status', 'approved');
+          .eq('status', 'approved')
+          .eq('user_id', targetUserId);
+
+        if (!byUser.error && Array.isArray(byUser.data) && byUser.data.length > 0) {
+          rows = byUser.data;
+        } else if (targetUserId) {
+          const byAthlete = await supabase
+            .from('pending_workouts')
+            .select('*')
+            .eq('status', 'approved')
+            .eq('athlete_id', targetUserId);
+
+          if (!byAthlete.error && Array.isArray(byAthlete.data)) {
+            rows = byAthlete.data;
+          }
+        }
 
         if (cancelled) return;
 
-        if (error) {
-          console.log('Erro ao buscar pending_workouts na galeria:', error);
-          setFotosTreinos([]);
-          return;
-        }
-
-        const filtradas = (Array.isArray(data) ? data : [])
+        const filtradas = rows
           .filter((w) => {
-            const ownerId = String(w.user_id || w.athlete_id || '');
-            const sameUser = !targetUserId || ownerId === String(targetUserId);
             const foto = w.evidence_url || w.photo_url || w.image_url || w.proof_url || w.avatar_url;
-            return sameUser && Boolean(foto);
+            return Boolean(foto);
           })
           .map((w) => {
             const leagueId = String(w.challenge_id || w.league_id || '');
@@ -80,7 +90,8 @@ export default function AthleteGallery({
               modalidade: w.activity || 'Treino Aprovado',
               data: dataBR,
               leagueId,
-              leagueName: leagueObj?.title || leagueObj?.name || w.challenge_title || (leagueId ? 'Ver Liga' : '')
+              leagueName: leagueObj?.title || leagueObj?.name || w.challenge_title || (leagueId ? 'Ver Liga' : ''),
+              isExtra: false
             };
           });
 
@@ -97,9 +108,46 @@ export default function AthleteGallery({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, targetUserId, storageKey]);
+  }, [isOpen, targetUserId, storageKey, challenges]);
 
   if (!isOpen) return null;
+
+  const abrirLiga = (leagueId) => {
+    if (!leagueId) return;
+    if (typeof onOpenLeagueRanking === 'function') {
+      onOpenLeagueRanking(leagueId);
+      return;
+    }
+    if (typeof onSelectLeague === 'function') {
+      onSelectLeague(leagueId);
+      return;
+    }
+    if (typeof setActiveChallengeId === 'function') {
+      setActiveChallengeId(String(leagueId));
+      if (typeof setIsOpen === 'function') setIsOpen(false);
+    }
+  };
+
+  const removerFotoExtra = async (postId) => {
+    const executarRemocao = () => {
+      const atualizada = fotosExtras.filter((item) => item.id !== postId);
+      setFotosExtras(atualizada);
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(storageKey, JSON.stringify(atualizada));
+      }
+    };
+
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const ok = window.confirm('Deseja apagar esta foto da galeria?');
+      if (ok) executarRemocao();
+      return;
+    }
+
+    Alert.alert('Apagar foto', 'Deseja apagar esta foto da galeria?', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Apagar', style: 'destructive', onPress: executarRemocao }
+    ]);
+  };
 
   const handleUploadFoto = (usarCamera = false) => {
     try {
@@ -157,7 +205,8 @@ export default function AthleteGallery({
         modalidade: novaLegenda.trim() || 'Vida Saudável',
         data: dataBR,
         leagueId: ligaSelecionada || '',
-        leagueName: leagueObj?.title || leagueObj?.name || ''
+        leagueName: leagueObj?.title || leagueObj?.name || '',
+        isExtra: true
       };
 
       const atualizada = [novoPost, ...fotosExtras];
@@ -204,7 +253,10 @@ export default function AthleteGallery({
     }
   };
 
-  const todasAsFotos = [...fotosExtras, ...fotosTreinos];
+  const todasAsFotos = [
+    ...fotosExtras.map((f) => ({ ...f, isExtra: true })),
+    ...fotosTreinos
+  ];
 
   return (
     <View style={{ backgroundColor: '#F1F5F9', borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0', padding: 12 }}>
@@ -235,8 +287,26 @@ export default function AthleteGallery({
             {todasAsFotos.map((item) => (
               <View
                 key={item.id}
-                style={{ width: '30%', minWidth: 95, backgroundColor: '#FFFFFF', borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0', padding: 5, alignItems: 'center', marginBottom: 4 }}
+                style={{ width: '30%', minWidth: 95, backgroundColor: '#FFFFFF', borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0', padding: 5, alignItems: 'center', marginBottom: 4, position: 'relative' }}
               >
+                {isOwner && item.isExtra && (
+                  <TouchableOpacity
+                    onPress={() => removerFotoExtra(item.id)}
+                    style={{
+                      position: 'absolute',
+                      top: 8,
+                      right: 8,
+                      zIndex: 2,
+                      backgroundColor: 'rgba(185, 28, 28, 0.9)',
+                      borderRadius: 12,
+                      paddingHorizontal: 6,
+                      paddingVertical: 2
+                    }}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>✕</Text>
+                  </TouchableOpacity>
+                )}
+
                 <Image
                   source={{ uri: item.url }}
                   style={{ width: '100%', aspectRatio: 1, borderRadius: 6, backgroundColor: '#CBD5E1' }}
@@ -251,15 +321,11 @@ export default function AthleteGallery({
 
                   {Boolean(item.leagueId) && (
                     <TouchableOpacity
-                      onPress={() => {
-                        if (typeof onOpenLeagueRanking === 'function') {
-                          onOpenLeagueRanking(item.leagueId);
-                        }
-                      }}
+                      onPress={() => abrirLiga(item.leagueId)}
                       style={{ backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#BFDBFE', borderRadius: 4, paddingVertical: 2, paddingHorizontal: 6, width: '100%' }}
                     >
                       <Text numberOfLines={1} style={{ fontSize: 9, color: '#1E3A8A', fontWeight: 'bold', textAlign: 'center' }}>
-                        🏆 {item.leagueName}
+                        🏆 {item.leagueName || 'Ver Liga'}
                       </Text>
                     </TouchableOpacity>
                   )}
