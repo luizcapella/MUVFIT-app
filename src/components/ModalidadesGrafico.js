@@ -40,7 +40,9 @@ export default function ModalidadesGrafico({
       try {
         const { data, error } = await supabase
           .from('pending_workouts')
-          .select('*');
+          .select('user_id, activity, status, date, points_computed, duration_minutes, km_distance')
+          .eq('status', 'approved')
+          .eq('user_id', userId);
 
         if (!error && Array.isArray(data)) {
           const filtrados = data.filter((w) => {
