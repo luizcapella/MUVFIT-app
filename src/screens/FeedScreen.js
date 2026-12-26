@@ -49,12 +49,40 @@ function getLastClosedSeasonRange(leagueObj) {
   return { start, end, label };
 }
 
-export default function FeedScreen({ 
-  feedPosts, 
-  currentUser, 
-  commentInputs, 
-  setCommentInputs, 
-  handleLikePost, 
+function getPostPhotos(post) {
+  const list = [];
+  if (Array.isArray(post?.all_photos)) {
+    post.all_photos.forEach((item) => {
+      if (typeof item === 'string' && item.trim()) list.push(item.trim());
+      else if (item?.url) list.push(String(item.url).trim());
+    });
+  }
+  const fallback = post?.photo_evidence || post?.evidence_url || post?.image_url;
+  if (typeof fallback === 'string' && fallback.trim() && !list.includes(fallback.trim())) {
+    list.unshift(fallback.trim());
+  }
+  return list;
+}
+
+function formatPostDate(post) {
+  const raw = post?.workout_date || post?.date || post?.created_at;
+  if (!raw) return 'Hoje';
+  const str = String(raw);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    const [y, m, d] = str.split('-');
+    return `${d}/${m}/${y}`;
+  }
+  const dt = new Date(str);
+  if (isNaN(dt.getTime())) return str;
+  return dt.toLocaleDateString('pt-BR');
+}
+
+export default function FeedScreen({
+  feedPosts,
+  currentUser,
+  commentInputs,
+  setCommentInputs,
+  handleLikePost,
   handleAddComment,
   challenges,
   activeChallengeId,
@@ -62,14 +90,23 @@ export default function FeedScreen({
 }) {
   const currentLeagueObj = (challenges || []).find(c => String(c.id) === String(activeChallengeId));
 
+  // Filtra estritamente pela liga ativa para evitar vazamento entre ligas
+  const leagueFeedPosts = React.useMemo(() => {
+    if (!Array.isArray(feedPosts)) return [];
+    if (!activeChallengeId) return feedPosts;
+    return feedPosts.filter(
+      (post) => String(post?.challenge_id ?? '') === String(activeChallengeId)
+    );
+  }, [feedPosts, activeChallengeId]);
+
   // Calcula automaticamente o Pódio da última temporada encerrada
   const lastSeasonPodium = React.useMemo(() => {
-    if (!currentLeagueObj || !Array.isArray(feedPosts) || feedPosts.length === 0) return null;
+    if (!currentLeagueObj || leagueFeedPosts.length === 0) return null;
 
     const range = getLastClosedSeasonRange(currentLeagueObj);
     const pointsByUser = {};
 
-    feedPosts.forEach((post) => {
+    leagueFeedPosts.forEach((post) => {
       const rawDate = post?.workout_date || post?.date || post?.created_at;
       if (!rawDate) return;
       const wd = new Date(String(rawDate).includes('T') ? rawDate : `${rawDate}T12:00:00`);
@@ -78,7 +115,9 @@ export default function FeedScreen({
       const userKey = String(post?.user_id || post?.user_nickname || post?.user_name || '');
       if (!userKey) return;
 
-      const pts = Number(post?.points_computed || post?.points || 0);
+      const pts = Number(
+        post?.points_to_ranking ?? post?.points_computed ?? post?.points ?? 0
+      );
       if (pts <= 0) return;
 
       if (!pointsByUser[userKey]) {
@@ -98,7 +137,7 @@ export default function FeedScreen({
 
     if (top3.length === 0) return null;
     return { label: range.label, winners: top3 };
-  }, [currentLeagueObj, feedPosts]);
+  }, [currentLeagueObj, leagueFeedPosts]);
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
@@ -146,36 +185,54 @@ export default function FeedScreen({
         </View>
       )}
 
-      {feedPosts.length === 0 ? (
+      {leagueFeedPosts.length === 0 ? (
         <Text style={styles.emptyText}>Nenhum treino registrado ainda nesta liga. Seja o primeiro!</Text>
       ) : (
-        feedPosts.map((post) => {
-          const postCommentText = commentInputs[post.id] || '';
+        leagueFeedPosts.map((post) => {
+          const postCommentText = (commentInputs && commentInputs[post.id]) || '';
+          const photos = getPostPhotos(post);
+          const rankingPts = Number(
+            post?.points_to_ranking ?? post?.points_computed ?? post?.points ?? 0
+          );
+          const bankPts = Number(post?.points_to_bank ?? 0);
+          const likesCount = Number(post?.likes ?? post?.likes_count ?? 0);
+          const activityLabel = post?.activity || post?.activity_type || 'Treino';
 
           return (
             <View key={post.id} style={styles.postCard}>
               {/* CABEÇALHO DO POST */}
               <View style={styles.userInfoRow}>
-                <Image 
-                  source={{ uri: post.user_avatar || 'https://picsum.photos' }} 
-                  style={styles.userAvatar} 
+                <Image
+                  source={{ uri: post.user_avatar || 'https://picsum.photos/100' }}
+                  style={styles.userAvatar}
                 />
                 <View>
                   <Text style={styles.userName}>{post.user_nickname || post.user_name || 'Atleta MuvFit'}</Text>
-                  <Text style={styles.postDate}>{post.workout_date || 'Hoje'}</Text>
+                  <Text style={styles.postDate}>{formatPostDate(post)}</Text>
                 </View>
               </View>
 
               {/* CONTEÚDO DO POST */}
-              <Text style={styles.postActivity}>Realizou: <Text style={styles.activityBadge}>{post.activity}</Text></Text>
-              {post.km_distance > 0 && (
+              <Text style={styles.postActivity}>
+                Realizou: <Text style={styles.activityBadge}>{activityLabel}</Text>
+              </Text>
+              {Number(post.km_distance) > 0 && (
                 <Text style={styles.postDetail}>🏁 Distância: {post.km_distance} Km</Text>
               )}
               {post.caption ? <Text style={styles.postCaption}>{post.caption}</Text> : null}
 
-              {/* IMAGEM DA EVIDÊNCIA (CRÍTICO PARA A COMPETIÇÃO) */}
-              {post.evidence_url ? (
-                <Image source={{ uri: post.evidence_url }} style={styles.evidenceImage} resizeMode="cover" />
+              {/* IMAGEM(NS) DA EVIDÊNCIA */}
+              {photos.length > 0 ? (
+                <View style={styles.photosStack}>
+                  {photos.map((uri, pIdx) => (
+                    <Image
+                      key={`${post.id}_photo_${pIdx}`}
+                      source={{ uri }}
+                      style={styles.evidenceImage}
+                      resizeMode="cover"
+                    />
+                  ))}
+                </View>
               ) : (
                 <View style={styles.noEvidenceBox}>
                   <Text style={styles.noEvidenceText}>⚠️ Nenhuma evidência de imagem anexada</Text>
@@ -183,20 +240,27 @@ export default function FeedScreen({
               )}
 
               {/* PONTUAÇÃO CONQUISTADA */}
-              <View style={styles.pointsBadgeRow}>
-                <Text style={styles.pointsText}>🏆 +{post.points_computed || 0} pts computados</Text>
+              <View style={styles.pointsBadgesContainer}>
+                <View style={styles.pointsBadgeRow}>
+                  <Text style={styles.pointsText}>🏆 +{rankingPts} pts computados</Text>
+                </View>
+                {bankPts > 0 && (
+                  <View style={styles.bankBadgeRow}>
+                    <Text style={styles.bankText}>🏦 +{bankPts} pts no banco</Text>
+                  </View>
+                )}
               </View>
 
               {/* INTERAÇÕES (CURTIDAS) */}
               <View style={styles.interactionRow}>
-                <TouchableOpacity style={styles.likeBtn} onPress={() => handleLikePost(post.id)}>
-                  <Text style={styles.interactionText}>❤️ Curtir ({post.likes_count || 0})</Text>
+                <TouchableOpacity style={styles.likeBtn} onPress={() => handleLikePost && handleLikePost(post.id)}>
+                  <Text style={styles.interactionText}>❤️ Curtir ({likesCount})</Text>
                 </TouchableOpacity>
               </View>
 
               {/* SEÇÃO DE COMENTÁRIOS */}
               <View style={styles.commentSection}>
-                {post.comments && post.comments.map((comment, cIdx) => (
+                {Array.isArray(post.comments) && post.comments.map((comment, cIdx) => (
                   <Text key={cIdx} style={styles.commentItem}>
                     <Text style={styles.commentUser}>{comment.user_name}: </Text>
                     {comment.text}
@@ -209,14 +273,14 @@ export default function FeedScreen({
                     style={styles.commentInput}
                     placeholder="Adicione um comentário..."
                     value={postCommentText}
-                    onChangeText={(txt) => setCommentInputs({ ...commentInputs, [post.id]: txt })}
+                    onChangeText={(txt) => setCommentInputs && setCommentInputs({ ...commentInputs, [post.id]: txt })}
                   />
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     style={styles.sendCommentBtn}
                     onPress={() => {
                       if (!postCommentText.trim()) return;
-                      handleAddComment(post.id, postCommentText);
-                      setCommentInputs({ ...commentInputs, [post.id]: '' });
+                      if (handleAddComment) handleAddComment(post.id, postCommentText);
+                      if (setCommentInputs) setCommentInputs({ ...commentInputs, [post.id]: '' });
                     }}
                   >
                     <Text style={styles.sendCommentBtnText}>Enviar</Text>
@@ -232,7 +296,7 @@ export default function FeedScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, backgroundColor: '#f8fafc' },
+  container: { padding: 16, backgroundColor: '#f8fafc', paddingBottom: 40 },
   pageTitle: { fontSize: 18, fontWeight: 'bold', color: '#1e3a8a', marginBottom: 16 },
   leaguePickerBox: {
     backgroundColor: '#1e3a8a',
@@ -316,11 +380,15 @@ const styles = StyleSheet.create({
   activityBadge: { color: '#f97316', fontWeight: 'bold' },
   postDetail: { fontSize: 12, color: '#475569', marginBottom: 4 },
   postCaption: { fontSize: 13, color: '#1e293b', marginVertical: 6, lineHeight: 18 },
-  evidenceImage: { width: '100%', height: 220, borderRadius: 8, marginTop: 8, backgroundColor: '#e2e8f0' },
+  photosStack: { gap: 8, marginTop: 8 },
+  evidenceImage: { width: '100%', height: 220, borderRadius: 8, backgroundColor: '#e2e8f0' },
   noEvidenceBox: { width: '100%', height: 60, backgroundColor: '#fee2e2', borderRadius: 8, justifyContent: 'center', alignItems: 'center', marginTop: 8 },
   noEvidenceText: { color: '#b91c1c', fontSize: 12, fontWeight: 'bold' },
-  pointsBadgeRow: { marginTop: 12, backgroundColor: '#eff6ff', paddingVertical: 6, paddingHorizontal: 12, borderRadius: 6, alignSelf: 'flex-start' },
+  pointsBadgesContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  pointsBadgeRow: { backgroundColor: '#eff6ff', paddingVertical: 6, paddingHorizontal: 12, borderRadius: 6 },
   pointsText: { color: '#1d4ed8', fontWeight: 'bold', fontSize: 12 },
+  bankBadgeRow: { backgroundColor: '#fff7ed', paddingVertical: 6, paddingHorizontal: 12, borderRadius: 6 },
+  bankText: { color: '#c2410c', fontWeight: 'bold', fontSize: 12 },
   interactionRow: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#f1f5f9', marginTop: 12, paddingVertical: 8 },
   likeBtn: { paddingVertical: 4 },
   interactionText: { fontSize: 13, fontWeight: 'bold', color: '#475569' },
