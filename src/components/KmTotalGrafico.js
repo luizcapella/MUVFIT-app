@@ -39,7 +39,7 @@ export default function KmTotalGrafico({
       try {
         const { data, error } = await supabase
           .from('pending_workouts')
-          .select('user_id, activity, status, date, km_distance, distance_km, challenge_id, league_id')
+          .select('user_id, activity, status, date, km_distance, challenge_id')
           .eq('status', 'approved')
           .eq('user_id', userId);
 
