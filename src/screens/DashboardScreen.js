@@ -458,6 +458,9 @@ const [savingProfile, setSavingProfile] = useState(false);
         isoBirthDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
       }
 
+      const uid = targetUserId || currentUser?.id;
+      const cleanAvatarUrl = profileAvatar ? String(profileAvatar).split('?')[0] : '';
+
       const { error } = await supabase
         .from('profiles')
         .update({
@@ -465,10 +468,9 @@ const [savingProfile, setSavingProfile] = useState(false);
           nickname: profileNickname.trim(),
           birth_date: isoBirthDate,
           gender: profileGender,
-          avatar_url: profileAvatar
+          avatar_url: cleanAvatarUrl
         })
-        .eq('id', currentUser?.id);
-
+        .eq('id', uid);
       if (error) {
         Alert.alert('Erro ao Salvar', error.message);
         return;
