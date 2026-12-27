@@ -51,7 +51,9 @@ export default function LigasScreen({ challenges, memberships, currentUser, hand
     }
     loadMyApprovedLeagues();
   }, [currentUser?.id, challenges]);
-  // Captura automaticamente o parâmetro ?convite=<ID> da URL na Web
+ // Captura automaticamente o parâmetro ?convite=<ID> da URL na Web
+  const [dismissedInviteIds, setDismissedInviteIds] = useState([]);
+
   React.useEffect(() => {
     if (typeof window === 'undefined' || !challenges || challenges.length === 0) return;
 
@@ -62,16 +64,21 @@ export default function LigasScreen({ challenges, memberships, currentUser, hand
     const foundLeague = challenges.find(c => String(c.id) === String(inviteLeagueId));
     if (!foundLeague) return;
 
-    // Evita mostrar convite para uma liga que o próprio usuário criou
+    // Evita mostrar convite para liga que o próprio usuário criou
     const isCreator = foundLeague.creator_id === currentUser?.id || foundLeague.created_by === currentUser?.id;
     if (isCreator) return;
+
+    // Evita mostrar convite se já faz parte da liga ou recusou nesta sessão
+    const alreadyMember = myMemberships.some(m => String(m.league_id) === String(foundLeague.id));
+    const wasDismissed = dismissedInviteIds.some(id => String(id) === String(foundLeague.id));
+    if (alreadyMember || wasDismissed) return;
 
     setInvitesReceived(prev => {
       if (prev.some(item => String(item.id) === String(foundLeague.id))) return prev;
       return [...prev, foundLeague];
     });
     setIsInvitesSectionOpen(true);
-  }, [challenges, currentUser?.id]);
+  }, [challenges, currentUser?.id, myMemberships, dismissedInviteIds]);
     // --- ESTADOS DA JANELA DE PESQUISA FLUTUANTE ---
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -280,7 +287,15 @@ export default function LigasScreen({ challenges, memberships, currentUser, hand
       console.log(error.message);
     }
   }
-
+function clearInviteQueryParam() {
+    if (typeof window === 'undefined' || !window.history?.replaceState) return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('convite')) return;
+    url.searchParams.delete('convite');
+    const nextSearch = url.searchParams.toString();
+    const nextUrl = `${url.pathname}${nextSearch ? `?${nextSearch}` : ''}${url.hash || ''}`;
+    window.history.replaceState({}, '', nextUrl);
+  }
   return (
     <ScrollView contentContainerStyle={styles.container}>
 
@@ -392,7 +407,11 @@ const isOpen = effectiveStatus === 'Aberto';
                           return;
                         }
 
-                        setInvitesReceived(invitesReceived.filter(item => item.id !== convite.id));
+                        clearInviteQueryParam();
+                        setDismissedInviteIds(prev =>
+                          prev.some(id => String(id) === String(convite.id)) ? prev : [...prev, convite.id]
+                        );
+                        setInvitesReceived(prev => prev.filter(item => String(item.id) !== String(convite.id)));
                         alert(`Solicitação enviada para o administrador da liga: ${convite.title}!`);
                         if (fetchDataFromSupabase) await fetchDataFromSupabase();
                       } catch (err) {
@@ -406,7 +425,11 @@ const isOpen = effectiveStatus === 'Aberto';
                   <TouchableOpacity
                     style={[styles.statusBtn, styles.btnClose]}
                     onPress={() => {
-                      setInvitesReceived(invitesReceived.filter(item => item.id !== convite.id));
+                      clearInviteQueryParam();
+                      setDismissedInviteIds(prev =>
+                        prev.some(id => String(id) === String(convite.id)) ? prev : [...prev, convite.id]
+                      );
+                      setInvitesReceived(prev => prev.filter(item => String(item.id) !== String(convite.id)));
                     }}
                   >
                     <Text style={styles.statusBtnText}>RECUSAR</Text>
