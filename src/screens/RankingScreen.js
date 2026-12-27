@@ -988,7 +988,7 @@ const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
         <View style={styles.modalOverlay}>
           <View style={[styles.modalBox, styles.rulesModalBox]}>
             <Text style={styles.modalTitle}>Regras de {currentLeagueName}</Text>
-
+             <ScrollView style={styles.rulesScroll} contentContainerStyle={{ paddingBottom: 8 }}>
             {!!muralText && (
               <View style={styles.muralBox}>
                 <Text style={styles.muralLabel}>📌 Mural do Administrador</Text>
@@ -1001,8 +1001,7 @@ const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
               <Text style={styles.periodBadgeValue}>{durationLabel}</Text>
             </View>
 
-            <ScrollView style={styles.rulesScroll} contentContainerStyle={{ paddingBottom: 8 }}>
-              <View style={styles.ruleSection}>
+                          <View style={styles.ruleSection}>
                 <Text style={styles.ruleSectionTitle}>⚙️ Base da Competição</Text>
                 <Text style={styles.ruleLine}>
                   • Teto diário: {baseRules.dailyPointsEnabled ? `${baseRules.dailyPointsMax || 0} pts (excesso vai para o banco)` : 'Desativado'}
