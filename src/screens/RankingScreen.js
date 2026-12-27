@@ -76,74 +76,141 @@ const [selectedRuleModality, setSelectedRuleModality] = React.useState('');
       rulesObj?.base?.enabledActivities ||
       {};
 
-    const rawModalitiesContainer =
+    const mods =
       rulesObj?.modalidades && typeof rulesObj.modalidades === 'object'
         ? rulesObj.modalidades
-        : rulesObj?.modalities?.modalidades && typeof rulesObj.modalidades.modalidades === 'object'
-          ? rulesObj.modalidades.modalidades
-          : rulesObj?.modalities?.rules && typeof rulesObj.modalities.rules === 'object'
-            ? rulesObj.modalidades.rules
-            : {};
+        : {};
 
     const normalizeKey = (str) =>
       String(str || '')
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\s+/g, '')
         .trim()
         .toLowerCase();
+
+    const formatSteps = (steps, unit) => {
+      if (!Array.isArray(steps) || steps.length === 0) return [];
+      return steps
+        .filter((s) => s && (s.pts || s.t1 || s.k1 || s.t2 || s.k2))
+        .map((s) => {
+          const a = s.t1 ?? s.k1 ?? '';
+          const b = s.t2 ?? s.k2 ?? '';
+          const pts = s.pts ?? '?';
+          if (s.type === 'Entre' || (a && b)) {
+            return `Entre ${a} e ${b} ${unit} = ${pts} pts`;
+          }
+          if (a) return `A partir de ${a} ${unit} = ${pts} pts`;
+          return `Faixa ${unit} = ${pts} pts`;
+        });
+    };
+
+    const buildRuleSummary = (label, cfg) => {
+      const k = normalizeKey(label);
+      const lines = [];
+      const pointsParts = [];
+
+      if (k === 'musculacao') {
+        if (cfg.muscTempoMinEnabled) {
+          pointsParts.push(`Mín. ${cfg.muscTempoMinMinutes || '?'} min = ${cfg.muscTempoMinPoints || '?'} pts`);
+          lines.push(`Tempo mínimo: ${cfg.muscTempoMinMinutes || '?'} min para ganhar ${cfg.muscTempoMinPoints || '?'} pts.`);
+        }
+        if (cfg.muscStepEnabled) {
+          const sLines = formatSteps(cfg.muscStepsList, 'min');
+          if (sLines.length) {
+            pointsParts.push('Faixas por tempo');
+            lines.push(...sLines);
+          }
+        }
+      } else if (k === 'crossfit') {
+        if (cfg.crossTempoMinEnabled) {
+          pointsParts.push(`Mín. ${cfg.crossTempoMinMinutes || '?'} min = ${cfg.crossTempoMinPoints || '?'} pts`);
+          lines.push(`Tempo mínimo: ${cfg.crossTempoMinMinutes || '?'} min para ganhar ${cfg.crossTempoMinPoints || '?'} pts.`);
+        }
+        if (cfg.crossStepEnabled) {
+          const sLines = formatSteps(cfg.crossStepsList, 'min');
+          if (sLines.length) {
+            pointsParts.push('Faixas por tempo');
+            lines.push(...sLines);
+          }
+        }
+      } else if (k === 'aerobico') {
+        if (cfg.aeroTempoMinEnabled) {
+          pointsParts.push(`Mín. ${cfg.aeroTempoMinMinutes || '?'} min = ${cfg.aeroTempoMinPoints || '?'} pts`);
+          lines.push(`Tempo mínimo: ${cfg.aeroTempoMinMinutes || '?'} min para ganhar ${cfg.aeroTempoMinPoints || '?'} pts.`);
+        }
+        if (cfg.aeroStepEnabled) {
+          const sLines = formatSteps(cfg.aeroStepsList, 'min');
+          if (sLines.length) {
+            pointsParts.push('Faixas por tempo');
+            lines.push(...sLines);
+          }
+        }
+      } else if (k === 'corrida' || k === 'caminhada' || k === 'bike') {
+        const prefix = k === 'corrida' ? 'corr' : k === 'caminhada' ? 'cami' : 'bike';
+        if (cfg[`${prefix}KmMinEnabled`]) {
+          pointsParts.push(`Mín. ${cfg[`${prefix}KmMinDistance`] || '?'} km = ${cfg[`${prefix}KmMinPoints`] || '?'} pts`);
+          lines.push(`Distância mínima: ${cfg[`${prefix}KmMinDistance`] || '?'} km para ${cfg[`${prefix}KmMinPoints`] || '?'} pts.`);
+        }
+        if (cfg[`${prefix}StepKmEnabled`]) {
+          const sLines = formatSteps(cfg[`${prefix}KmStepsList`], 'km');
+          if (sLines.length) {
+            pointsParts.push('Faixas por KM');
+            lines.push(...sLines);
+          }
+        }
+        if (cfg[`${prefix}TempoMinEnabled`]) {
+          pointsParts.push(`Mín. ${cfg[`${prefix}TempoMinMinutes`] || '?'} min = ${cfg[`${prefix}TempoMinPoints`] || '?'} pts`);
+          lines.push(`Tempo mínimo: ${cfg[`${prefix}TempoMinMinutes`] || '?'} min para ${cfg[`${prefix}TempoMinPoints`] || '?'} pts.`);
+        }
+        if (cfg[`${prefix}StepTempoEnabled`]) {
+          const sLines = formatSteps(cfg[`${prefix}TimeStepsList`], 'min');
+          if (sLines.length) {
+            pointsParts.push('Faixas por tempo');
+            lines.push(...sLines);
+          }
+        }
+      } else if (k === 'lutas') {
+        if (cfg.lutasTempoMinEnabled) {
+          pointsParts.push(`Mín. ${cfg.lutasTempoMinMinutes || '?'} min = ${cfg.lutasTempoMinPoints || '?'} pts`);
+          lines.push(`Tempo mínimo: ${cfg.lutasTempoMinMinutes || '?'} min para ${cfg.lutasTempoMinPoints || '?'} pts.`);
+        }
+      } else if (k === 'esportescoletivos') {
+        if (cfg.coletivosTempoMinEnabled) {
+          pointsParts.push(`Mín. ${cfg.coletivosTempoMinMinutes || '?'} min = ${cfg.coletivosTempoMinPoints || '?'} pts`);
+          lines.push(`Tempo mínimo: ${cfg.coletivosTempoMinMinutes || '?'} min para ${cfg.coletivosTempoMinPoints || '?'} pts.`);
+        }
+      } else if (k === 'passosdiarios') {
+        if (cfg.passosMultEnabled) {
+          const mult = cfg.passosMultValue || '0.1';
+          pointsParts.push(`Multiplicador ${mult} pts/passo`);
+          lines.push(`Cada passo vale ${mult} pts (ex.: 10.000 passos = ${10000 * Number(mult || 0)} pts).`);
+        }
+      }
+
+      return {
+        pointsText: pointsParts.length ? pointsParts.join(' • ') : 'Sem regra de pontos ativa no Admin',
+        criteriaText: lines.length ? lines.join(' | ') : 'Critério não configurado no Admin para esta modalidade.'
+      };
+    };
 
     const enabledKeys = Object.entries(enabledMap)
       .filter(([, isEnabled]) => Boolean(isEnabled))
       .map(([name]) => name);
 
-    const sourceNames =
-      enabledKeys.length > 0
-        ? enabledKeys
-        : Object.keys(rawModalitiesContainer).filter(
-            (k) => !['enabledactivities', 'base', 'desempates'].includes(normalizeKey(k))
-          );
+    const modEntries = Object.entries(mods);
 
-    return sourceNames.map((name) => {
-      const matchedEntry = Object.entries(rawModalitiesContainer).find(
-        ([k]) => normalizeKey(k) === normalizeKey(name)
-      );
-      const cfg = matchedEntry && typeof matchedEntry[1] === 'object' ? matchedEntry[1] : {};
-      
-      const points =
-        cfg.points ??
-        cfg.pts ??
-        cfg.pontos ??
-        cfg.pointsPerUnit ??
-        cfg.basePoints ??
-        cfg.valor ??
-        null;
-
-      const unit =
-        cfg.unit ??
-        cfg.unidade ??
-        cfg.metric ??
-        cfg.criterionUnit ??
-        '';
-
-      const criteria =
-        cfg.criteria ||
-        cfg.criterio ||
-        cfg.rule ||
-        cfg.description ||
-        cfg.descricao ||
-        cfg.howToScore ||
-        (points !== null
-          ? `Pontuação configurada: ${points} pts${unit ? ` por ${unit}` : ''}`
-          : 'Critério conforme validação da liga no papiro.');
+    return enabledKeys.map((name) => {
+      const targetNorm = normalizeKey(name);
+      const found = modEntries.find(([modKey]) => normalizeKey(modKey) === targetNorm);
+      const cfg = found && typeof found[1] === 'object' ? found[1] : {};
+      const summary = buildRuleSummary(name, cfg);
 
       return {
         key: name,
-        label: cfg.label || cfg.title || name,
-        pointsText:
-          points !== null && points !== undefined && String(points).trim() !== ''
-            ? `${points} pts${unit ? ` / ${unit}` : ''}`
-            : 'Conforme tabela da liga',
-        criteriaText: String(criteria)
+        label: name,
+        pointsText: summary.pointsText,
+        criteriaText: summary.criteriaText
       };
     });
   }, [rulesObj, baseRules]);
