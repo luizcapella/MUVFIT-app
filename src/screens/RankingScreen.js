@@ -1005,16 +1005,37 @@ const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
                 <Text style={styles.ruleSectionTitle}>⚙️ Base da Competição</Text>
                 <Text style={styles.ruleLine}>
                   • Teto diário: {baseRules.dailyPointsEnabled ? `${baseRules.dailyPointsMax || 0} pts (excesso vai para o banco)` : 'Desativado'}
-                </Text>
-                {baseRules.unbreakableBonus !== undefined && (
-                  <Text style={styles.ruleLine}>• O Inquebrável: {String(baseRules.unbreakableBonus)}</Text>
-                )}
-                {baseRules.awakenBonus !== undefined && (
-                  <Text style={styles.ruleLine}>• O Desperta: {String(baseRules.awakenBonus)}</Text>
-                )}
-                {baseRules.repeatLock !== undefined && (
-                  <Text style={styles.ruleLine}>• Trava de repetição: {baseRules.repeatLock ? 'Ativa' : 'Inativa'}</Text>
-                )}
+                {(() => {
+  const tieLabels = {
+    banco: 'Banco de Pontos',
+    passos: 'Passos Diários',
+    km: 'KM Total Percorrido',
+    tempo: 'Tempo em Atividade'
+  };
+  const tieEntries = Object.entries(baseRules.desempates || {})
+    .filter(([, cfg]) => cfg && cfg.enabled)
+    .sort((a, b) => String(a[1]?.ordem || '9º').localeCompare(String(b[1]?.ordem || '9º'), 'pt-BR', { numeric: true }))
+    .map(([key, cfg]) => `${cfg.ordem || '?'} ${tieLabels[key] || key}`);
+
+  const lines = [];
+  if (baseRules.bonusInquebravelEnabled) {
+    lines.push(`• Bônus O Inquebrável: ${baseRules.bonusInquebravelDays || '?'} dias consecutivos = +${baseRules.bonusInquebravelPoints || '?'} pts`);
+  }
+  if (baseRules.bonusDespertaEnabled) {
+    lines.push(`• Bônus O Desperta: até ${baseRules.bonusDespertaHour || '05'}:${baseRules.bonusDespertaMin || '00'} = +${baseRules.bonusDespertaPoints || '?'} pts`);
+  }
+  if (baseRules.travaRepeticaoEnabled) {
+    lines.push(`• Trava de repetição: máx. ${baseRules.travaRepeticaoMax || '1'}x por modalidade ao dia`);
+  }
+  if (tieEntries.length > 0) {
+    lines.push(`• Critérios de desempate: ${tieEntries.join(' > ')}`);
+  }
+
+  return lines.map((txt, idx) => (
+    <Text key={idx} style={styles.ruleLine}>{txt}</Text>
+  ));
+})()}
+
               </View>
 
               <View style={styles.ruleSection}>
