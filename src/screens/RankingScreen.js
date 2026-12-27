@@ -1005,6 +1005,7 @@ const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
                 <Text style={styles.ruleSectionTitle}>⚙️ Base da Competição</Text>
                 <Text style={styles.ruleLine}>
                   • Teto diário: {baseRules.dailyPointsEnabled ? `${baseRules.dailyPointsMax || 0} pts (excesso vai para o banco)` : 'Desativado'}
+                </Text>
                 {(() => {
   const tieLabels = {
     banco: 'Banco de Pontos',
@@ -1099,7 +1100,6 @@ const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
           </View>
         </View>
       )}
-    </ScrollView>
   );
 }
 
