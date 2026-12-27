@@ -54,7 +54,103 @@ const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
     'mensal';
   const currentLeaguePeriod = String(rawPeriod).toLowerCase();
   const [isRulesModalOpen, setIsRulesModalOpen] = React.useState(false);
+  const [selectedRuleModality, setSelectedRuleModality] = React.useState('');
 
+  const enabledModalities = React.useMemo(() => {
+    const enabledMap =
+      rulesObj?.enabledActivities ||
+      baseRules?.enabledActivities ||
+      rulesObj?.base?.enabledActivities ||
+      {};
+
+    const rawModalitiesContainer =
+      rulesObj?.modalidades && typeof rulesObj.modalidades === 'object'
+        ? rulesObj.modalidades
+        : rulesObj?.modalities?.modalidades && typeof rulesObj.modalidades.modalidades === 'object'
+          ? rulesObj.modalidades.modalidades
+          : rulesObj?.modalities?.rules && typeof rulesObj.modalities.rules === 'object'
+            ? rulesObj.modalidades.rules
+            : {};
+
+    const normalizeKey = (str) =>
+      String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toLowerCase();
+
+    const enabledKeys = Object.entries(enabledMap)
+      .filter(([, isEnabled]) => Boolean(isEnabled))
+      .map(([name]) => name);
+
+    const sourceNames =
+      enabledKeys.length > 0
+        ? enabledKeys
+        : Object.keys(rawModalitiesContainer).filter(
+            (k) => !['enabledactivities', 'base', 'desempates'].includes(normalizeKey(k))
+          );
+
+    return sourceNames.map((name) => {
+      const matchedEntry = Object.entries(rawModalitiesContainer).find(
+        ([k]) => normalizeKey(k) === normalizeKey(name)
+      );
+      const cfg = matchedEntry && typeof matchedEntry[1] === 'object' ? matchedEntry[1] : {};
+      
+      const points =
+        cfg.points ??
+        cfg.pts ??
+        cfg.pontos ??
+        cfg.pointsPerUnit ??
+        cfg.basePoints ??
+        cfg.valor ??
+        null;
+
+      const unit =
+        cfg.unit ??
+        cfg.unidade ??
+        cfg.metric ??
+        cfg.criterionUnit ??
+        '';
+
+      const criteria =
+        cfg.criteria ||
+        cfg.criterio ||
+        cfg.rule ||
+        cfg.description ||
+        cfg.descricao ||
+        cfg.howToScore ||
+        (points !== null
+          ? `Pontuação configurada: ${points} pts${unit ? ` por ${unit}` : ''}`
+          : 'Critério conforme validação da liga no papiro.');
+
+      return {
+        key: name,
+        label: cfg.label || cfg.title || name,
+        pointsText:
+          points !== null && points !== undefined && String(points).trim() !== ''
+            ? `${points} pts${unit ? ` / ${unit}` : ''}`
+            : 'Conforme tabela da liga',
+        criteriaText: String(criteria)
+      };
+    });
+  }, [rulesObj, baseRules]);
+
+  React.useEffect(() => {
+    if (!isRulesModalOpen) return;
+    if (enabledModalities.length === 0) {
+      setSelectedRuleModality('');
+      return;
+    }
+    const stillExists = enabledModalities.some((m) => m.key === selectedRuleModality);
+    if (!stillExists) {
+      setSelectedRuleModality(enabledModalities[0].key);
+    }
+  }, [isRulesModalOpen, enabledModalities, selectedRuleModality]);
+
+  const activeModalityRule = React.useMemo(
+    () => enabledModalities.find((m) => m.key === selectedRuleModality) || enabledModalities[0] || null,
+    [enabledModalities, selectedRuleModality]
+  );
 const rulesObj = currentLeagueObj?.rules || {};
 const baseRules = rulesObj?.base || {};
 const muralText = String(
@@ -855,24 +951,53 @@ const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
               </View>
 
               <View style={styles.ruleSection}>
-                <Text style={styles.ruleSectionTitle}>🏋️ Modalidades ({modalityEntries.length})</Text>
-                {modalityEntries.length === 0 ? (
+                <Text style={styles.ruleSectionTitle}>
+                  🏋️ Modalidades habilitadas ({enabledModalities.length})
+                </Text>
+
+                {enabledModalities.length === 0 ? (
                   <Text style={styles.emptyRulesText}>
-                    Regras detalhadas por modalidade ainda não configuradas pelo admin.
+                    Nenhuma modalidade habilitada nesta liga.
                   </Text>
                 ) : (
-                  modalityEntries.map(([modalityName, cfg]) => (
-                    <View key={modalityName} style={styles.modalityCard}>
-                      <Text style={styles.modalityTitle}>{cfg.label || cfg.title || modalityName}</Text>
-                      {Object.entries(cfg)
-                        .filter(([k, v]) => !['label', 'title'].includes(k) && v !== null && v !== undefined && typeof v !== 'object')
-                        .map(([k, v]) => (
-                          <Text key={k} style={styles.ruleLine}>
-                            • {k}: {String(v)}
-                          </Text>
+                  <>
+                    <View style={styles.modalityPickerWrap}>
+                      <select
+                        value={selectedRuleModality}
+                        onChange={(e) => setSelectedRuleModality(e.target.value)}
+                        style={{
+                          width: '100%',
+                          height: 36,
+                          padding: '0 10px',
+                          border: 'none',
+                          outline: 'none',
+                          fontSize: '13px',
+                          fontWeight: 'bold',
+                          color: '#0F172A',
+                          backgroundColor: 'transparent',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {enabledModalities.map((mod) => (
+                          <option key={mod.key} value={mod.key}>
+                            {mod.label}
+                          </option>
                         ))}
+                      </select>
                     </View>
-                  ))
+
+                    {activeModalityRule && (
+                      <View style={styles.modalityCard}>
+                        <Text style={styles.modalityTitle}>{activeModalityRule.label}</Text>
+                        <Text style={styles.ruleLine}>
+                          • Pontuação: {activeModalityRule.pointsText}
+                        </Text>
+                        <Text style={styles.ruleLine}>
+                          • Critério para alcançar os pontos: {activeModalityRule.criteriaText}
+                        </Text>
+                      </View>
+                    )}
+                  </>
                 )}
               </View>
             </ScrollView>
@@ -1052,5 +1177,13 @@ btnCancelMember: { backgroundColor: '#DC2626' },
     marginBottom: 8
   },
   modalityTitle: { fontSize: 13, fontWeight: 'bold', color: '#0F172A', marginBottom: 4 },
-  emptyRulesText: { fontSize: 12, color: '#64748B', fontStyle: 'italic' }
+  emptyRulesText: { fontSize: 12, color: '#64748B', fontStyle: 'italic' },
+  modalityPickerWrap: {
+  borderWidth: 1,
+  borderColor: '#CBD5E1',
+  borderRadius: 8,
+  backgroundColor: '#F8FAFC',
+  marginBottom: 10,
+  overflow: 'hidden'
+}
 });
