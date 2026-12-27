@@ -37,6 +37,7 @@ export default function RankingScreen({
   const [leagueMembers, setLeagueMembers] = React.useState([]);
   const [hallOfFame, setHallOfFame] = React.useState([]); // Pronto para receber histórico de campeões
   const [selectedTiebreakerAthlete, setSelectedTiebreakerAthlete] = React.useState(null);
+ 
   const currentLeagueId = activeChallengeId || challenges?.[0]?.id || null;
 const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
   const [selectedSeasonKey, setSelectedSeasonKey] = React.useState('current');
@@ -52,7 +53,33 @@ const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
     currentLeagueObj?.duration ||
     'mensal';
   const currentLeaguePeriod = String(rawPeriod).toLowerCase();
+  const [isRulesModalOpen, setIsRulesModalOpen] = React.useState(false);
 
+const rulesObj = currentLeagueObj?.rules || {};
+const baseRules = rulesObj?.base || {};
+const muralText = String(
+  baseRules.muralText ?? baseRules.mural_text ?? baseRules.mural ?? currentLeagueObj?.muralText ?? ''
+).trim();
+
+const durationLabel = React.useMemo(() => {
+  const raw = String(baseRules.leagueDuration || currentLeaguePeriod || 'MENSAL').toUpperCase();
+  if (raw.includes('SEMAN')) return 'Semanal';
+  if (raw.includes('ANU')) return 'Anual';
+  return 'Mensal';
+}, [baseRules.leagueDuration, currentLeaguePeriod]);
+
+const modalityEntries = React.useMemo(() => {
+  const source =
+    rulesObj?.modalities && typeof rulesObj.modalities === 'object'
+      ? rulesObj.modalities
+      : rulesObj?.activities && typeof rulesObj.activities === 'object'
+        ? rulesObj.activities
+        : Object.fromEntries(
+            Object.entries(rulesObj || {}).filter(([k]) => k !== 'base' && k !== 'desempates')
+          );
+
+  return Object.entries(source || {}).filter(([, cfg]) => cfg && typeof cfg === 'object');
+}, [rulesObj]);
   // Gera APENAS a temporada atual + anteriores já encerradas (NUNCA futuras)
   const buildSeasonOptions = React.useCallback((period, workoutsList, createdAtStr) => {
     const now = new Date();
@@ -567,6 +594,12 @@ const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
                 </Text>
               </TouchableOpacity>
             ) : null}
+              <TouchableOpacity
+            style={styles.rulesBtn}
+            onPress={() => setIsRulesModalOpen(true)}
+          >
+            <Text style={styles.rulesBtnText}>📜 Regras</Text>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -785,6 +818,74 @@ const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
           </View>
         </View>
       )}
+
+        {/* MODAL DE REGRAS DA LIGA */}
+      {isRulesModalOpen && (
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalBox, styles.rulesModalBox]}>
+            <Text style={styles.modalTitle}>Regras de {currentLeagueName}</Text>
+
+            {!!muralText && (
+              <View style={styles.muralBox}>
+                <Text style={styles.muralLabel}>📌 Mural do Administrador</Text>
+                <Text style={styles.muralText}>{muralText}</Text>
+              </View>
+            )}
+
+            <View style={styles.periodBadgeRow}>
+              <Text style={styles.periodBadgeLabel}>Periodicidade da liga:</Text>
+              <Text style={styles.periodBadgeValue}>{durationLabel}</Text>
+            </View>
+
+            <ScrollView style={styles.rulesScroll} contentContainerStyle={{ paddingBottom: 8 }}>
+              <View style={styles.ruleSection}>
+                <Text style={styles.ruleSectionTitle}>⚙️ Base da Competição</Text>
+                <Text style={styles.ruleLine}>
+                  • Teto diário: {baseRules.dailyPointsEnabled ? `${baseRules.dailyPointsMax || 0} pts (excesso vai para o banco)` : 'Desativado'}
+                </Text>
+                {baseRules.unbreakableBonus !== undefined && (
+                  <Text style={styles.ruleLine}>• O Inquebrável: {String(baseRules.unbreakableBonus)}</Text>
+                )}
+                {baseRules.awakenBonus !== undefined && (
+                  <Text style={styles.ruleLine}>• O Desperta: {String(baseRules.awakenBonus)}</Text>
+                )}
+                {baseRules.repeatLock !== undefined && (
+                  <Text style={styles.ruleLine}>• Trava de repetição: {baseRules.repeatLock ? 'Ativa' : 'Inativa'}</Text>
+                )}
+              </View>
+
+              <View style={styles.ruleSection}>
+                <Text style={styles.ruleSectionTitle}>🏋️ Modalidades ({modalityEntries.length})</Text>
+                {modalityEntries.length === 0 ? (
+                  <Text style={styles.emptyRulesText}>
+                    Regras detalhadas por modalidade ainda não configuradas pelo admin.
+                  </Text>
+                ) : (
+                  modalityEntries.map(([modalityName, cfg]) => (
+                    <View key={modalityName} style={styles.modalityCard}>
+                      <Text style={styles.modalityTitle}>{cfg.label || cfg.title || modalityName}</Text>
+                      {Object.entries(cfg)
+                        .filter(([k, v]) => !['label', 'title'].includes(k) && v !== null && v !== undefined && typeof v !== 'object')
+                        .map(([k, v]) => (
+                          <Text key={k} style={styles.ruleLine}>
+                            • {k}: {String(v)}
+                          </Text>
+                        ))}
+                    </View>
+                  ))
+                )}
+              </View>
+            </ScrollView>
+
+            <TouchableOpacity
+              style={styles.modalCloseBtn}
+              onPress={() => setIsRulesModalOpen(false)}
+            >
+              <Text style={styles.modalCloseText}>Fechar</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
     </ScrollView>
   );
 }
@@ -904,5 +1005,52 @@ btnCancelMember: { backgroundColor: '#DC2626' },
   tieLabel: { fontSize: 13, color: '#334155', fontWeight: '600' },
   tieValue: { fontSize: 13, color: '#1E3A8A', fontWeight: 'bold' },
   modalCloseBtn: { marginTop: 16, backgroundColor: '#1E3A8A', paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
-  modalCloseText: { color: '#FFFFFF', fontSize: 13, fontWeight: 'bold' }
+  modalCloseText: { color: '#FFFFFF', fontSize: 13, fontWeight: 'bold' },
+  rulesBtn: {
+    marginTop: 6,
+    backgroundColor: '#0F172A',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    alignItems: 'center'
+  },
+  rulesBtnText: { color: '#FFFFFF', fontSize: 11, fontWeight: 'bold' },
+  rulesModalBox: { maxWidth: 460, maxHeight: '85%' },
+  muralBox: {
+    backgroundColor: '#FFF7ED',
+    borderWidth: 1,
+    borderColor: '#FDBA74',
+    borderRadius: 8,
+    padding: 10,
+    marginTop: 8,
+    marginBottom: 10
+  },
+  muralLabel: { fontSize: 11, fontWeight: 'bold', color: '#9A3412', marginBottom: 4 },
+  muralText: { fontSize: 13, color: '#431407', lineHeight: 18 },
+  periodBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#EFF6FF',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginBottom: 10
+  },
+  periodBadgeLabel: { fontSize: 12, color: '#334155', fontWeight: '600' },
+  periodBadgeValue: { fontSize: 12, color: '#1E3A8A', fontWeight: 'bold' },
+  rulesScroll: { maxHeight: 380 },
+  ruleSection: { marginBottom: 12 },
+  ruleSectionTitle: { fontSize: 13, fontWeight: 'bold', color: '#1E3A8A', marginBottom: 6 },
+  ruleLine: { fontSize: 12, color: '#334155', marginBottom: 3 },
+  modalityCard: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 8,
+    padding: 10,
+    marginBottom: 8
+  },
+  modalityTitle: { fontSize: 13, fontWeight: 'bold', color: '#0F172A', marginBottom: 4 },
+  emptyRulesText: { fontSize: 12, color: '#64748B', fontStyle: 'italic' }
 });
