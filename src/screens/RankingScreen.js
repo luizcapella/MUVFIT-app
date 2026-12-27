@@ -22,6 +22,7 @@ function getEffectiveInscriptionStatus(liga) {
   // Mensal (padrão): dias 1 a 5
   return now.getDate() <= 5 ? 'Aberto' : 'Fechado';
 }
+
 export default function RankingScreen({
   memberships,
   currentUser,
@@ -35,11 +36,11 @@ export default function RankingScreen({
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [leagueStatus, setLeagueStatus] = React.useState('Aberto');
   const [leagueMembers, setLeagueMembers] = React.useState([]);
-  const [hallOfFame, setHallOfFame] = React.useState([]); // Pronto para receber histórico de campeões
+  const [hallOfFame, setHallOfFame] = React.useState([]);
   const [selectedTiebreakerAthlete, setSelectedTiebreakerAthlete] = React.useState(null);
- 
+
   const currentLeagueId = activeChallengeId || challenges?.[0]?.id || null;
-const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
+  const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
   const [selectedSeasonKey, setSelectedSeasonKey] = React.useState('current');
   const currentLeagueObj = (challenges || []).find(c => String(c.id) === String(currentLeagueId));
   const rawPeriod =
@@ -54,20 +55,20 @@ const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
     'mensal';
   const currentLeaguePeriod = String(rawPeriod).toLowerCase();
   const [isRulesModalOpen, setIsRulesModalOpen] = React.useState(false);
-  
-const rulesObj = currentLeagueObj?.rules || {};
-const baseRules = rulesObj?.base || {};
-const muralText = String(
-  baseRules.muralText ?? baseRules.mural_text ?? baseRules.mural ?? currentLeagueObj?.muralText ?? ''
-).trim();
 
-const durationLabel = React.useMemo(() => {
-  const raw = String(baseRules.leagueDuration || currentLeaguePeriod || 'MENSAL').toUpperCase();
-  if (raw.includes('SEMAN')) return 'Semanal';
-  if (raw.includes('ANU')) return 'Anual';
-  return 'Mensal';
-}, [baseRules.leagueDuration, currentLeaguePeriod]);
-const [selectedRuleModality, setSelectedRuleModality] = React.useState('');
+  const rulesObj = currentLeagueObj?.rules || {};
+  const baseRules = rulesObj?.base || {};
+  const muralText = String(
+    baseRules.muralText ?? baseRules.mural_text ?? baseRules.mural ?? currentLeagueObj?.muralText ?? ''
+  ).trim();
+
+  const durationLabel = React.useMemo(() => {
+    const raw = String(baseRules.leagueDuration || currentLeaguePeriod || 'MENSAL').toUpperCase();
+    if (raw.includes('SEMAN')) return 'Semanal';
+    if (raw.includes('ANU')) return 'Anual';
+    return 'Mensal';
+  }, [baseRules.leagueDuration, currentLeaguePeriod]);
+  const [selectedRuleModality, setSelectedRuleModality] = React.useState('');
 
   const enabledModalities = React.useMemo(() => {
     const enabledMap =
@@ -232,19 +233,6 @@ const [selectedRuleModality, setSelectedRuleModality] = React.useState('');
     [enabledModalities, selectedRuleModality]
   );
 
-const modalityEntries = React.useMemo(() => {
-  const source =
-    rulesObj?.modalities && typeof rulesObj.modalities === 'object'
-      ? rulesObj.modalities
-      : rulesObj?.activities && typeof rulesObj.activities === 'object'
-        ? rulesObj.activities
-        : Object.fromEntries(
-            Object.entries(rulesObj || {}).filter(([k]) => k !== 'base' && k !== 'desempates')
-          );
-
-  return Object.entries(source || {}).filter(([, cfg]) => cfg && typeof cfg === 'object');
-}, [rulesObj]);
-  // Gera APENAS a temporada atual + anteriores já encerradas (NUNCA futuras)
   const buildSeasonOptions = React.useCallback((period, workoutsList, createdAtStr) => {
     const now = new Date();
 
@@ -254,7 +242,7 @@ const modalityEntries = React.useMemo(() => {
       const rd = refDate.getDate();
 
       if (period.includes('seman')) {
-        const dow = refDate.getDay(); // 0 = Domingo, 6 = Sábado
+        const dow = refDate.getDay();
         const start = new Date(ry, rm, rd - dow, 0, 0, 0, 0);
         const end = new Date(ry, rm, rd + (6 - dow), 23, 59, 59, 999);
         const monthShort = start
@@ -273,7 +261,6 @@ const modalityEntries = React.useMemo(() => {
         return { key: `${ry}`, start, end, label: `${ry}` };
       }
 
-      // mensal (padrão)
       const start = new Date(ry, rm, 1, 0, 0, 0, 0);
       const end = new Date(ry, rm + 1, 0, 23, 59, 59, 999);
       const monthName = start.toLocaleString('pt-BR', { month: 'long' });
@@ -284,7 +271,6 @@ const modalityEntries = React.useMemo(() => {
     const current = makeRange(now);
     const options = [{ ...current, key: 'current', label: `${current.label} (Atual)` }];
 
-    // Data mais antiga: criação da liga ou treino mais antigo
     let oldest = createdAtStr ? new Date(createdAtStr) : new Date(now);
     (workoutsList || []).forEach((w) => {
       if (w?.date) {
@@ -293,7 +279,6 @@ const modalityEntries = React.useMemo(() => {
       }
     });
 
-    // Anda apenas para trás até a data mais antiga (nunca para frente)
     let cursor = new Date(current.start);
     let safety = 0;
     while (safety < 24) {
@@ -317,8 +302,7 @@ const modalityEntries = React.useMemo(() => {
 
   const activeSeasonRange =
     seasonOptions.find(o => o.key === selectedSeasonKey) || seasonOptions[0];
-  
-// Calcula automaticamente o Hall da Fama a partir das temporadas encerradas
+
   React.useEffect(() => {
     const closedSeasons = (seasonOptions || []).filter(o => o.key !== 'current');
     if (closedSeasons.length === 0 || !leagueWorkouts || leagueWorkouts.length === 0) {
@@ -363,10 +347,11 @@ const modalityEntries = React.useMemo(() => {
 
     setHallOfFame(rankedWinners);
   }, [seasonOptions, leagueWorkouts, profiles]);
+
   React.useEffect(() => {
     setSelectedSeasonKey('current');
   }, [currentLeagueId]);
-  
+
   React.useEffect(() => {
     if (currentUser?.id && currentLeagueId) {
       loadUserStatus();
@@ -376,27 +361,25 @@ const modalityEntries = React.useMemo(() => {
   async function loadUserStatus() {
     if (!currentUser?.id || !currentLeagueId) return;
     try {
-      // 1. Busca a inscrição do usuário especificamente na liga selecionada
       const { data: memData } = await supabase
         .from('league_memberships')
         .select('*')
         .eq('user_id', currentUser.id)
         .eq('league_id', currentLeagueId)
         .maybeSingle();
-      // Busca todos os perfis para exibir foto e nome
+
       const { data: allProfiles } = await supabase
         .from('profiles')
         .select('id, nickname, full_name, avatar_url');
       if (allProfiles) setProfiles(allProfiles);
 
-      // Busca todos os membros vinculados a esta liga
       const { data: allMembers } = await supabase
         .from('league_memberships')
         .select('*')
         .eq('league_id', currentLeagueId);
       if (allMembers) setLeagueMembers(allMembers);
-// Busca treinos aprovados para somar pontos/desempate por temporada
-const { data: allWorkouts } = await supabase
+
+      const { data: allWorkouts } = await supabase
         .from('pending_workouts')
         .select('id, user_id, challenge_id, activity, date, points_computed, km_distance, duration_minutes, status')
         .eq('status', 'approved');
@@ -410,7 +393,6 @@ const { data: allWorkouts } = await supabase
       }
       setUserMembership(memData || null);
 
-     // 2. Busca o status atual de inscrições e regras da liga (Aberto/Fechado)
       const { data: ligData } = await supabase
         .from('challenges_v2')
         .select('status_inscription, rules')
@@ -418,17 +400,15 @@ const { data: allWorkouts } = await supabase
         .maybeSingle();
 
       setLeagueStatus(getEffectiveInscriptionStatus(ligData));
-} catch (err) {
+    } catch (err) {
       console.log('Erro ao carregar status do usuário no ranking:', err);
     }
   }
-      
-  // Solicitar entrada como Atleta Ativo no Desafio da Liga
+
   async function handleJoinChallenge() {
     if (isSubmitting || !currentUser?.id || !currentLeagueId) return;
     setIsSubmitting(true);
     try {
-      // 1. Cria ou reativa a solicitação pendente para o Admin aprovar
       const { error: chalError } = await supabase
         .from('challenge_applications')
         .upsert(
@@ -442,7 +422,6 @@ const { data: allWorkouts } = await supabase
 
       if (chalError) throw chalError;
 
-      // 2. Atualiza ou cria o vínculo na liga como ATLETA PENDENTE
       if (userMembership?.id) {
         const { error: memError } = await supabase
           .from('league_memberships')
@@ -469,7 +448,6 @@ const { data: allWorkouts } = await supabase
     }
   }
 
-  // Sair do Desafio e voltar a ser apenas Telespectador na Liga
   async function handleBecomeSpectator() {
     if (isSubmitting || !currentUser?.id || !currentLeagueId) return;
     const confirmar = typeof window !== 'undefined'
@@ -487,7 +465,6 @@ const { data: allWorkouts } = await supabase
         if (memError) throw memError;
       }
 
-      // Remove qualquer inscrição pendente/aceita antiga na tabela challenge_applications desta liga
       await supabase
         .from('challenge_applications')
         .delete()
@@ -503,7 +480,6 @@ const { data: allWorkouts } = await supabase
     }
   }
 
-// Solicitar entrada na liga (não membro -> MEMBRO PENDENTE)
   async function handleRequestMembership() {
     if (!currentUser?.id || !currentLeagueId) return;
     setIsSubmitting(true);
@@ -527,7 +503,6 @@ const { data: allWorkouts } = await supabase
     }
   }
 
-  // Cancelar solicitação de entrada na liga (MEMBRO PENDENTE -> remove)
   async function handleCancelMembership() {
     if (!currentUser?.id || !currentLeagueId) return;
     setIsSubmitting(true);
@@ -546,7 +521,7 @@ const { data: allWorkouts } = await supabase
       setIsSubmitting(false);
     }
   }
-  
+
   React.useEffect(() => {
     async function loadProfiles() {
       try {
@@ -561,22 +536,11 @@ const { data: allWorkouts } = await supabase
 
   const isLeagueClosed = String(leagueStatus || '').toUpperCase() === 'FECHADO';
 
-  // Ordena os atletas por pontos no ranking (do maior para o menor)
-  const sortedRanking = [...(memberships || [])].sort((a, b) => {
-    const ptsA = a.ranking_points || 0;
-    const ptsB = b.ranking_points || 0;
-    return ptsB - ptsA;
-  });
-
-  const podiumEmojis = ['🥇', '🥈', '🥉'];
-
-  // Separa os membros da liga atual entre Atletas Ativos e Telespectadores
-   const activeAthletes = (leagueMembers || [])
+  const activeAthletes = (leagueMembers || [])
     .filter(m => m.status === 'ATLETA ATIVO')
     .map(m => {
       const prof = (profiles || []).find(p => String(p.id) === String(m.user_id));
 
-      // Filtra apenas os treinos aprovados do atleta dentro da temporada selecionada
       const seasonWorkouts = (leagueWorkouts || []).filter((w) => {
         if (String(w.user_id || w.athlete_id || '') !== String(m.user_id)) return false;
         if (!w.date || !activeSeasonRange) return false;
@@ -584,9 +548,9 @@ const { data: allWorkouts } = await supabase
         return wDate >= activeSeasonRange.start && wDate <= activeSeasonRange.end;
       });
 
-      const baseRules = currentLeagueObj?.rules?.base || {};
-      const capEnabled = !!baseRules.dailyPointsEnabled && Number(baseRules.dailyPointsMax) > 0;
-      const dailyCap = Number(baseRules.dailyPointsMax) || 0;
+      const baseRulesLocal = currentLeagueObj?.rules?.base || {};
+      const capEnabled = !!baseRulesLocal.dailyPointsEnabled && Number(baseRulesLocal.dailyPointsMax) > 0;
+      const dailyCap = Number(baseRulesLocal.dailyPointsMax) || 0;
 
       let seasonPts = 0;
       let seasonSteps = 0;
@@ -622,8 +586,8 @@ const { data: allWorkouts } = await supabase
       const persistedBank = Number(
         m.bank_points ?? m.bank_balance ?? m.bank ?? m.points_bank ?? 0
       ) || 0;
-const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
-          const pointsFinal = capEnabled
+      const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
+      const pointsFinal = capEnabled
         ? Math.max(0, seasonPts - computedOverflowBank)
         : seasonPts;
 
@@ -694,71 +658,71 @@ const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
         avatar: prof?.avatar_url || 'https://via.placeholder.com/100'
       };
     });
-  
+
   const currentLeagueName = currentLeagueObj?.title || currentLeagueObj?.name || 'Classificação da Liga';
+
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      {/* CABEÇALHO COMPACTO COM BOTÃO DE STATUS NA PARTE SUPERIOR */}
       <View style={styles.headerRow}>
         <View style={{ flex: 1, paddingRight: 8 }}>
           <Text style={styles.pageTitle}>🏆 {currentLeagueName}</Text>
           <Text style={styles.pageSubtitle}>A pontuação é atualizada assim que os treinos são validados.</Text>
         </View>
 
-        {/* BOTÃO MENOR, INTELIGENTE E ALINHADO NO TOPO */}
         <View style={styles.actionHeaderContainer}>
           {!userMembership ? (
-              <TouchableOpacity
-                style={[styles.smartBtn, styles.btnRequestMember]}
-                onPress={handleRequestMembership}
-                disabled={isSubmitting}
-              >
-                <Text style={styles.smartBtnText}>
-                  {isSubmitting ? 'Enviando...' : 'Tornar-se Membro'}
-                </Text>
-              </TouchableOpacity>
-            ) : userMembership.status === 'MEMBRO PENDENTE' ? (
-              <TouchableOpacity
-                style={[styles.smartBtn, styles.btnCancelMember]}
-                onPress={handleCancelMembership}
-                disabled={isSubmitting}
-              >
-                <Text style={styles.smartBtnText}>
-                  {isSubmitting ? 'Cancelando...' : 'Cancelar Solicitação'}
-                </Text>
-              </TouchableOpacity>
-            ) : userMembership.status === 'TELESPECTADOR' ? (
-              isLeagueClosed ? (
-                <View style={[styles.smartBtn, styles.btnGray]}>
-                  <Text style={styles.smartBtnText}>Inscrições Encerradas</Text>
-                </View>
-              ) : (
-                <TouchableOpacity
-                  style={[styles.smartBtn, styles.btnJoinChallenge]}
-                  onPress={handleJoinChallenge}
-                  disabled={isSubmitting}
-                >
-                  <Text style={styles.smartBtnText}>
-                    {isSubmitting ? 'Enviando...' : '⚡ Tornar-se Atleta Ativo'}
-                  </Text>
-                </TouchableOpacity>
-              )
-            ) : userMembership.status === 'ATLETA PENDENTE' ? (
+            <TouchableOpacity
+              style={[styles.smartBtn, styles.btnRequestMember]}
+              onPress={handleRequestMembership}
+              disabled={isSubmitting}
+            >
+              <Text style={styles.smartBtnText}>
+                {isSubmitting ? 'Enviando...' : 'Tornar-se Membro'}
+              </Text>
+            </TouchableOpacity>
+          ) : userMembership.status === 'MEMBRO PENDENTE' ? (
+            <TouchableOpacity
+              style={[styles.smartBtn, styles.btnCancelMember]}
+              onPress={handleCancelMembership}
+              disabled={isSubmitting}
+            >
+              <Text style={styles.smartBtnText}>
+                {isSubmitting ? 'Cancelando...' : 'Cancelar Solicitação'}
+              </Text>
+            </TouchableOpacity>
+          ) : userMembership.status === 'TELESPECTADOR' ? (
+            isLeagueClosed ? (
               <View style={[styles.smartBtn, styles.btnGray]}>
-                <Text style={styles.smartBtnText}>Pendente de Aprovação</Text>
+                <Text style={styles.smartBtnText}>Inscrições Encerradas</Text>
               </View>
-            ) : userMembership.status === 'ATLETA ATIVO' ? (
+            ) : (
               <TouchableOpacity
-                style={[styles.smartBtn, styles.btnSpectator]}
-                onPress={handleBecomeSpectator}
+                style={[styles.smartBtn, styles.btnJoinChallenge]}
+                onPress={handleJoinChallenge}
                 disabled={isSubmitting}
               >
                 <Text style={styles.smartBtnText}>
-                  {isSubmitting ? 'Aguarde...' : 'Tornar-se Telespectador'}
+                  {isSubmitting ? 'Enviando...' : '⚡ Tornar-se Atleta Ativo'}
                 </Text>
               </TouchableOpacity>
-            ) : null}
-              <TouchableOpacity
+            )
+          ) : userMembership.status === 'ATLETA PENDENTE' ? (
+            <View style={[styles.smartBtn, styles.btnGray]}>
+              <Text style={styles.smartBtnText}>Pendente de Aprovação</Text>
+            </View>
+          ) : userMembership.status === 'ATLETA ATIVO' ? (
+            <TouchableOpacity
+              style={[styles.smartBtn, styles.btnSpectator]}
+              onPress={handleBecomeSpectator}
+              disabled={isSubmitting}
+            >
+              <Text style={styles.smartBtnText}>
+                {isSubmitting ? 'Aguarde...' : 'Tornar-se Telespectador'}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+
+          <TouchableOpacity
             style={styles.rulesBtn}
             onPress={() => setIsRulesModalOpen(true)}
           >
@@ -767,7 +731,6 @@ const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
         </View>
       </View>
 
-{/* Seletor de Liga próprio do Ranking */}
       {Array.isArray(challenges) && challenges.length > 0 && (
         <View style={styles.leaguePickerBox}>
           <CustomPicker
@@ -784,7 +747,6 @@ const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
         </View>
       )}
 
-      {/* 1. 👑 HALL DA FAMA */}
       <View style={styles.sectionCard}>
         <Text style={styles.sectionTitle}>👑 Hall da Fama</Text>
         <Text style={styles.sectionSubtitle}>Maiores vencedores da história desta liga</Text>
@@ -824,7 +786,6 @@ const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
         )}
       </View>
 
-      {/* 2. 🏆 CLASSIFICAÇÃO (ATLETAS ATIVOS) */}
       <View style={styles.sectionCard}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 8 }}>
           <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>
@@ -857,6 +818,7 @@ const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
             </View>
           )}
         </View>
+
         {activeAthletes.length === 0 ? (
           <Text style={styles.emptyText}>Nenhum atleta ativo inscrito nesta liga ainda.</Text>
         ) : (
@@ -875,14 +837,12 @@ const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
                   isMe && styles.rankCardMe
                 ]}
               >
-                {/* Posição Ordinal */}
                 <View style={styles.positionBox}>
                   <Text style={[styles.positionText, isTop3 && styles.positionTextTop3]}>
                     {positionLabel}
                   </Text>
                 </View>
 
-                {/* Foto (depois da posição e antes do nome) + Nome clicável */}
                 <TouchableOpacity
                   style={styles.clickableAthlete}
                   onPress={() => onNavigateToProfile && onNavigateToProfile(athlete.user_id)}
@@ -911,7 +871,6 @@ const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
                   </View>
                 </TouchableOpacity>
 
-                {/* Pontuação Geral */}
                 <View style={styles.pointsBox}>
                   <Text style={[styles.pointsValue, isTop3 && styles.pointsValueTop3]}>
                     {athlete.points}
@@ -924,7 +883,6 @@ const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
         )}
       </View>
 
-      {/* 3. 🔭 TELESPECTADORES */}
       <View style={styles.sectionCard}>
         <Text style={styles.sectionTitle}>🔭 Telespectadores ({spectators.length})</Text>
 
@@ -945,7 +903,7 @@ const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
         )}
       </View>
 
-           {/* MODAL DE REGRAS DA LIGA */}
+      {/* MODAL DE REGRAS DA LIGA */}
       {isRulesModalOpen && (
         <View style={styles.modalOverlay}>
           <View style={[styles.modalBox, styles.rulesModalBox]}>
@@ -1053,6 +1011,7 @@ const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
           </View>
         </View>
       )}
+    </ScrollView>
   );
 }
 
@@ -1102,7 +1061,7 @@ const styles = StyleSheet.create({
   btnSpectator: { backgroundColor: '#1E3A8A' },
   btnGray: { backgroundColor: '#94A3B8' },
   btnRequestMember: { backgroundColor: '#2563EB' },
-btnCancelMember: { backgroundColor: '#DC2626' },
+  btnCancelMember: { backgroundColor: '#DC2626' },
   leaguePickerBox: {
     backgroundColor: '#1e3a8a',
     padding: 10,
@@ -1220,11 +1179,11 @@ btnCancelMember: { backgroundColor: '#DC2626' },
   modalityTitle: { fontSize: 13, fontWeight: 'bold', color: '#0F172A', marginBottom: 4 },
   emptyRulesText: { fontSize: 12, color: '#64748B', fontStyle: 'italic' },
   modalityPickerWrap: {
-  borderWidth: 1,
-  borderColor: '#CBD5E1',
-  borderRadius: 8,
-  backgroundColor: '#F8FAFC',
-  marginBottom: 10,
-  overflow: 'hidden'
-}
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 8,
+    backgroundColor: '#F8FAFC',
+    marginBottom: 10,
+    overflow: 'hidden'
+  }
 });
