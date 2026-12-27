@@ -988,66 +988,65 @@ const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
         <View style={styles.modalOverlay}>
           <View style={[styles.modalBox, styles.rulesModalBox]}>
             <Text style={styles.modalTitle}>Regras de {currentLeagueName}</Text>
-             <ScrollView style={styles.rulesScroll} contentContainerStyle={{ paddingBottom: 8 }}>
-            {!!muralText && (
-              <View style={styles.muralBox}>
-                <Text style={styles.muralLabel}>📌 Mural do Administrador</Text>
-                <Text style={styles.muralText}>{muralText}</Text>
+        
+            <ScrollView style={styles.rulesScroll} contentContainerStyle={{ paddingBottom: 8 }}>
+
+              {muralText && (
+                <View style={styles.muralBox}>
+                  <Text style={styles.muralLabel}>Mural do Administrador</Text>
+                  <Text style={styles.muralText}>{muralText}</Text>
+                </View>
+              )}
+
+              <View style={styles.periodBadgeRow}>
+                <Text style={styles.periodBadgeLabel}>Periodicidade da liga:</Text>
+                <Text style={styles.periodBadgeValue}>{durationLabel}</Text>
               </View>
-            )}
 
-            <View style={styles.periodBadgeRow}>
-              <Text style={styles.periodBadgeLabel}>Periodicidade da liga:</Text>
-              <Text style={styles.periodBadgeValue}>{durationLabel}</Text>
-            </View>
-
-                          <View style={styles.ruleSection}>
-                <Text style={styles.ruleSectionTitle}>⚙️ Base da Competição</Text>
+              <View style={styles.ruleSection}>
+                <Text style={styles.ruleSectionTitle}>Base da Competição</Text>
                 <Text style={styles.ruleLine}>
                   • Teto diário: {baseRules.dailyPointsEnabled ? `${baseRules.dailyPointsMax || 0} pts (excesso vai para o banco)` : 'Desativado'}
                 </Text>
                 {(() => {
-  const tieLabels = {
-    banco: 'Banco de Pontos',
-    passos: 'Passos Diários',
-    km: 'KM Total Percorrido',
-    tempo: 'Tempo em Atividade'
-  };
-  const tieEntries = Object.entries(baseRules.desempates || {})
-    .filter(([, cfg]) => cfg && cfg.enabled)
-    .sort((a, b) => String(a[1]?.ordem || '9º').localeCompare(String(b[1]?.ordem || '9º'), 'pt-BR', { numeric: true }))
-    .map(([key, cfg]) => `${cfg.ordem || '?'} ${tieLabels[key] || key}`);
+                  const tieLabels = {
+                    banco: 'Banco de Pontos',
+                    passos: 'Passos Diários',
+                    km: 'KM Total Percorrido',
+                    tempo: 'Tempo em Atividade'
+                  };
+                  const tieEntries = Object.entries(baseRules.desempates || {})
+                    .filter(([, cfg]) => cfg && cfg.enabled)
+                    .sort((a, b) => String(a[1]?.ordem || '9º').localeCompare(String(b[1]?.ordem || '9º'), 'pt-BR', { numeric: true }))
+                    .map(([key, cfg]) => `${cfg.ordem || '?'} ${tieLabels[key] || key}`);
 
-  const lines = [];
-  if (baseRules.bonusInquebravelEnabled) {
-    lines.push(`• Bônus O Inquebrável: ${baseRules.bonusInquebravelDays || '?'} dias consecutivos = +${baseRules.bonusInquebravelPoints || '?'} pts`);
-  }
-  if (baseRules.bonusDespertaEnabled) {
-    lines.push(`• Bônus O Desperta: até ${baseRules.bonusDespertaHour || '05'}:${baseRules.bonusDespertaMin || '00'} = +${baseRules.bonusDespertaPoints || '?'} pts`);
-  }
-  if (baseRules.travaRepeticaoEnabled) {
-    lines.push(`• Trava de repetição: máx. ${baseRules.travaRepeticaoMax || '1'}x por modalidade ao dia`);
-  }
-  if (tieEntries.length > 0) {
-    lines.push(`• Critérios de desempate: ${tieEntries.join(' > ')}`);
-  }
+                  const lines = [];
+                  if (baseRules.bonusInquebravelEnabled) {
+                    lines.push(`• Bônus O Inquebrável: ${baseRules.bonusInquebravelDays || '?'} dias consecutivos = +${baseRules.bonusInquebravelPoints || '?'} pts`);
+                  }
+                  if (baseRules.bonusDespertaEnabled) {
+                    lines.push(`• Bônus O Desperta: até ${baseRules.bonusDespertaHour || '05'}:${baseRules.bonusDespertaMin || '00'} = +${baseRules.bonusDespertaPoints || '?'} pts`);
+                  }
+                  if (baseRules.travaRepeticaoEnabled) {
+                    lines.push(`• Trava de repetição: máx. ${baseRules.travaRepeticaoMax || '1'}x por modalidade ao dia`);
+                  }
+                  if (tieEntries.length > 0) {
+                    lines.push(`• Critérios de desempate: ${tieEntries.join(' > ')}`);
+                  }
 
-  return lines.map((txt, idx) => (
-    <Text key={idx} style={styles.ruleLine}>{txt}</Text>
-  ));
-})()}
-
+                  return lines.map((txt, idx) => (
+                    <Text key={idx} style={styles.ruleLine}>{txt}</Text>
+                  ));
+                })()}
               </View>
 
               <View style={styles.ruleSection}>
                 <Text style={styles.ruleSectionTitle}>
-                  🏋️ Modalidades habilitadas ({enabledModalities.length})
+                  Modalidades habilitadas ({enabledModalities.length})
                 </Text>
 
                 {enabledModalities.length === 0 ? (
-                  <Text style={styles.emptyRulesText}>
-                    Nenhuma modalidade habilitada nesta liga.
-                  </Text>
+                  <Text style={styles.emptyRulesText}>Nenhuma modalidade habilitada nesta liga.</Text>
                 ) : (
                   <>
                     <View style={styles.modalityPickerWrap}>
@@ -1078,12 +1077,8 @@ const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
                     {activeModalityRule && (
                       <View style={styles.modalityCard}>
                         <Text style={styles.modalityTitle}>{activeModalityRule.label}</Text>
-                        <Text style={styles.ruleLine}>
-                          • Pontuação: {activeModalityRule.pointsText}
-                        </Text>
-                        <Text style={styles.ruleLine}>
-                          • Critério para alcançar os pontos: {activeModalityRule.criteriaText}
-                        </Text>
+                        <Text style={styles.ruleLine}>• Pontuação: {activeModalityRule.pointsText}</Text>
+                        <Text style={styles.ruleLine}>• Critério para alcançar os pontos: {activeModalityRule.criteriaText}</Text>
                       </View>
                     )}
                   </>
@@ -1091,10 +1086,7 @@ const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
               </View>
             </ScrollView>
 
-            <TouchableOpacity
-              style={styles.modalCloseBtn}
-              onPress={() => setIsRulesModalOpen(false)}
-            >
+            <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setIsRulesModalOpen(false)}>
               <Text style={styles.modalCloseText}>Fechar</Text>
             </TouchableOpacity>
           </View>
