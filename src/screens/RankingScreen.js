@@ -945,52 +945,13 @@ const bancoPontosFinal = Math.max(persistedBank, computedOverflowBank);
         )}
       </View>
 
-      {/* MODAL DE DETALHAMENTO DE CRITÉRIOS DE DESEMPATE */}
-      {selectedTiebreakerAthlete && (
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalBox}>
-            <Text style={styles.modalTitle}>
-              ⚖️ Critérios de Desempate
-            </Text>
-            <Text style={styles.modalSubtitle}>
-              {selectedTiebreakerAthlete.position} lugar — {selectedTiebreakerAthlete.name}
-            </Text>
-
-            <View style={styles.tieRow}>
-              <Text style={styles.tieLabel}>📊 Banco de Pontos:</Text>
-              <Text style={styles.tieValue}>{selectedTiebreakerAthlete.tiebreakers.bancoPontos} pts</Text>
-            </View>
-            <View style={styles.tieRow}>
-              <Text style={styles.tieLabel}>👣 Passos Diários:</Text>
-              <Text style={styles.tieValue}>{selectedTiebreakerAthlete.tiebreakers.passos}</Text>
-            </View>
-            <View style={styles.tieRow}>
-              <Text style={styles.tieLabel}>🏃 KM Total:</Text>
-              <Text style={styles.tieValue}>{selectedTiebreakerAthlete.tiebreakers.km} km</Text>
-            </View>
-            <View style={styles.tieRow}>
-              <Text style={styles.tieLabel}>⏱️ Tempo em Atividade:</Text>
-              <Text style={styles.tieValue}>{selectedTiebreakerAthlete.tiebreakers.tempo} min</Text>
-            </View>
-
-            <TouchableOpacity
-              style={styles.modalCloseBtn}
-              onPress={() => setSelectedTiebreakerAthlete(null)}
-            >
-              <Text style={styles.modalCloseText}>Fechar</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
-
-        {/* MODAL DE REGRAS DA LIGA */}
+           {/* MODAL DE REGRAS DA LIGA */}
       {isRulesModalOpen && (
         <View style={styles.modalOverlay}>
           <View style={[styles.modalBox, styles.rulesModalBox]}>
             <Text style={styles.modalTitle}>Regras de {currentLeagueName}</Text>
-        
-            <ScrollView style={styles.rulesScroll} contentContainerStyle={{ paddingBottom: 8 }}>
 
+            <ScrollView style={styles.rulesScroll} contentContainerStyle={{ paddingBottom: 8 }}>
               {muralText && (
                 <View style={styles.muralBox}>
                   <Text style={styles.muralLabel}>Mural do Administrador</Text>
