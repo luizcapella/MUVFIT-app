@@ -54,7 +54,20 @@ const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
     'mensal';
   const currentLeaguePeriod = String(rawPeriod).toLowerCase();
   const [isRulesModalOpen, setIsRulesModalOpen] = React.useState(false);
-  const [selectedRuleModality, setSelectedRuleModality] = React.useState('');
+  
+const rulesObj = currentLeagueObj?.rules || {};
+const baseRules = rulesObj?.base || {};
+const muralText = String(
+  baseRules.muralText ?? baseRules.mural_text ?? baseRules.mural ?? currentLeagueObj?.muralText ?? ''
+).trim();
+
+const durationLabel = React.useMemo(() => {
+  const raw = String(baseRules.leagueDuration || currentLeaguePeriod || 'MENSAL').toUpperCase();
+  if (raw.includes('SEMAN')) return 'Semanal';
+  if (raw.includes('ANU')) return 'Anual';
+  return 'Mensal';
+}, [baseRules.leagueDuration, currentLeaguePeriod]);
+const [selectedRuleModality, setSelectedRuleModality] = React.useState('');
 
   const enabledModalities = React.useMemo(() => {
     const enabledMap =
@@ -151,18 +164,6 @@ const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
     () => enabledModalities.find((m) => m.key === selectedRuleModality) || enabledModalities[0] || null,
     [enabledModalities, selectedRuleModality]
   );
-const rulesObj = currentLeagueObj?.rules || {};
-const baseRules = rulesObj?.base || {};
-const muralText = String(
-  baseRules.muralText ?? baseRules.mural_text ?? baseRules.mural ?? currentLeagueObj?.muralText ?? ''
-).trim();
-
-const durationLabel = React.useMemo(() => {
-  const raw = String(baseRules.leagueDuration || currentLeaguePeriod || 'MENSAL').toUpperCase();
-  if (raw.includes('SEMAN')) return 'Semanal';
-  if (raw.includes('ANU')) return 'Anual';
-  return 'Mensal';
-}, [baseRules.leagueDuration, currentLeaguePeriod]);
 
 const modalityEntries = React.useMemo(() => {
   const source =
