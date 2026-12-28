@@ -707,7 +707,7 @@ const [isSubmittingReject, setIsSubmittingReject] = useState(false);
       ].filter(Boolean);
 
       try {
-        await supabase.from('notifications').insert([{
+              const { error: notifError } = await supabase.from('notifications').insert([{
           user_id: workout.user_id,
           type: 'workout_rejected',
           title: 'Treino Rejeitado',
@@ -732,6 +732,10 @@ const [isSubmittingReject, setIsSubmittingReject] = useState(false);
           is_read: false,
           dismissed: false,
         }]);
+              if (notifError) {
+        alert('Erro ao salvar notificação: ' + notifError.message);
+        console.log('notifError:', notifError);
+      }
       } catch (notifErr) {
         console.log('Falha isolada ao criar notificação de rejeição:', notifErr);
       }
