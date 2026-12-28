@@ -1011,6 +1011,41 @@ export default function RankingScreen({
           </View>
         </View>
       )}
+              {/* MODAL DE DETALHAMENTO DE DESEMPATE */}
+      {selectedTiebreakerAthlete && (
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalBox}>
+            <Text style={styles.modalTitle}>⚖️ Critérios de Desempate</Text>
+            <Text style={styles.modalSubtitle}>
+              {selectedTiebreakerAthlete.name} • {selectedTiebreakerAthlete.position} lugar
+            </Text>
+
+            <View style={styles.tieRow}>
+              <Text style={styles.tieLabel}>Banco de Pontos</Text>
+              <Text style={styles.tieValue}>{selectedTiebreakerAthlete.tiebreakers?.bancoPontos ?? 0}</Text>
+            </View>
+            <View style={styles.tieRow}>
+              <Text style={styles.tieLabel}>Passos Diários</Text>
+              <Text style={styles.tieValue}>{selectedTiebreakerAthlete.tiebreakers?.passos ?? 0}</Text>
+            </View>
+            <View style={styles.tieRow}>
+              <Text style={styles.tieLabel}>KM Total Percorrido</Text>
+              <Text style={styles.tieValue}>{selectedTiebreakerAthlete.tiebreakers?.km ?? 0} km</Text>
+            </View>
+            <View style={styles.tieRow}>
+              <Text style={styles.tieLabel}>Tempo em Atividade</Text>
+              <Text style={styles.tieValue}>{selectedTiebreakerAthlete.tiebreakers?.tempo ?? 0} min</Text>
+            </View>
+
+            <TouchableOpacity
+              style={styles.modalCloseBtn}
+              onPress={() => setSelectedTiebreakerAthlete(null)}
+            >
+              <Text style={styles.modalCloseText}>Fechar</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
     </ScrollView>
   );
 }
