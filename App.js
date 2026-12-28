@@ -404,39 +404,46 @@ export default function App() {
       console.log('Erro ao buscar perfil:', err);
     }
   }
-
-    // 🎯 GATILHO DE SINCRONIZAÇÃO DEFINITIVO (BLINDADO CONTRA CACHE)
+  // 🎯 GATILHO DE SINCRONIZAÇÃO DEFINITIVO (RESPEITA MODO VISITANTE)
   useEffect(() => {
-    const puxarPesosDaSessaoAtiva = async () => {
+    let active = true;
+
+    const puxarPesosDoPerfilAlvo = async () => {
+      const targetUserId = selectedProfileId || currentUser?.id;
+      if (!targetUserId) return;
+
       try {
-        const { data: sessionData } = await supabase.auth.getSession();
-        const activeId = sessionData?.session?.user?.id;
-
-        if (!activeId) return;
-
         const { data, error } = await supabase
           .from('profiles')
           .select('weight_history')
-          .eq('id', activeId)
-          .single();
+          .eq('id', targetUserId)
+          .maybeSingle();
 
-        if (!error && data && data.weight_history) {
-          const parsed = typeof data.weight_history === 'string'
-            ? JSON.parse(data.weight_history)
-            : data.weight_history;
+        if (!active || error || !data) return;
 
-          if (Array.isArray(parsed) && typeof setWeightHistoryList === 'function') {
-            setWeightHistoryList(parsed);
-          }
+        const parsed = typeof data.weight_history === 'string'
+          ? JSON.parse(data.weight_history)
+          : data.weight_history;
+
+        if (Array.isArray(parsed)) {
+          setWeightHistoryList(parsed);
+          const lastMeta = [...parsed].reverse().find(w => w && w.meta != null && w.meta !== '');
+          if (lastMeta) setWeightMetaInput(String(lastMeta.meta));
+          else setWeightMetaInput('');
+        } else {
+          setWeightHistoryList([]);
+          setWeightMetaInput('');
         }
       } catch (err) {
-        console.log('Erro na leitura da sessão de peso:', err);
+        console.log('Erro na leitura do histórico de peso:', err);
       }
     };
 
-    puxarPesosDaSessaoAtiva();
-  }, [currentUser?.id]);
-
+    puxarPesosDoPerfilAlvo();
+    return () => {
+      active = false;
+    };
+  }, [selectedProfileId, currentUser?.id]);
   async function fetchDataFromSupabase() {
     if (fetchingSupabaseRef.current) return;
 fetchingSupabaseRef.current = true;
@@ -466,7 +473,7 @@ fetchingSupabaseRef.current = true;
       setChallenges([]);
     }
 
-    // DOWNLOAD EM TEMPO REAL: Busca as solicitações de membros de liras
+    // DOWNLOAD EM TEMPO REAL: Busca as solicitações de membros de ligas
     const { data: reqMembersData } = await supabase
       .from('league_memberships')
       .select('*');
