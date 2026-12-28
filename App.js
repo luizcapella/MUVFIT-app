@@ -29,6 +29,7 @@ import RankingScreen from './src/screens/RankingScreen';
 import AdminScreen from './src/screens/AdminScreen';
 import LigasScreen from './src/screens/LigasScreen';
 import ConfigScreen from './src/screens/ConfigScreen';
+import NotificationsModal from './src/components/NotificationsModal';
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -139,6 +140,46 @@ export default function App() {
     goldMedals: 0, silverMedals: 0, bronzeMedals: 0
   });
 
+  /* MUVFIT-NOTIF-STATE: ESTADOS E FUNÇÕES DE NOTIFICAÇÕES */
+const [notifications, setNotifications] = useState([]);
+const [isNotificationsModalOpen, setIsNotificationsModalOpen] = useState(false);
+
+const activeUserId = currentUser?.id || session?.user?.id || null;
+const unreadNotificationsCount = notifications.filter(
+  (n) => !n.dismissed && !n.is_read
+).length;
+
+async function fetchUserNotifications(userId) {
+  if (!userId) {
+    setNotifications([]);
+    return;
+  }
+  const { data, error } = await supabase
+    .from('notifications')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('dismissed', false)
+    .order('created_at', { ascending: false });
+
+  if (!error && Array.isArray(data)) {
+    setNotifications(data);
+  }
+}
+
+async function handleDeleteNotification(notificationId) {
+  if (!activeUserId) return;
+  setNotifications((prev) => prev.filter((n) => n.id !== notificationId));
+  await supabase
+    .from('notifications')
+    .update({ dismissed: true })
+    .eq('id', notificationId)
+    .eq('user_id', activeUserId);
+}
+
+useEffect(() => {
+  fetchUserNotifications(activeUserId);
+}, [activeUserId]);
+  
   const [viewedUser, setViewedUser] = useState('');
   const [currentScreen, setCurrentScreen] = useState('dashboard');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -1235,6 +1276,63 @@ fetchingSupabaseRef.current = true;
         />
       )}
 
+       {/* MUVFIT-NOTIF-BTN: BOTÃO REDONDO CAIXA DE CORRESPONDÊNCIA (📬) */}
+{activeUserId && (
+  <TouchableOpacity
+    onPress={async () => {
+      await fetchUserNotifications(activeUserId);
+      setIsNotificationsModalOpen(true);
+      const unreadIds = notifications.filter(n => !n.is_read).map(n => n.id);
+      if (unreadIds.length > 0) {
+        setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+        await supabase
+          .from('notifications')
+          .update({ is_read: true })
+          .in('id', unreadIds)
+          .eq('user_id', activeUserId);
+      }
+    }}
+    style={{
+      position: 'absolute',
+      bottom: 84,
+      right: 26,
+      width: 50,
+      height: 50,
+      borderRadius: 25,
+      backgroundColor: '#1E3A8A',
+      justifyContent: 'center',
+      alignItems: 'center',
+      elevation: 6,
+      zIndex: 15,
+      borderWidth: 2,
+      borderColor: '#FFFFFF',
+    }}
+  >
+    <Text style={{ fontSize: 22 }}>📬</Text>
+    {unreadNotificationsCount > 0 && (
+      <View
+        style={{
+          position: 'absolute',
+          top: -4,
+          right: -4,
+          minWidth: 20,
+          height: 20,
+          borderRadius: 10,
+          backgroundColor: '#EF4444',
+          justifyContent: 'center',
+          alignItems: 'center',
+          paddingHorizontal: 5,
+          borderWidth: 1.5,
+          borderColor: '#FFFFFF',
+        }}
+      >
+        <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '900' }}>
+          {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
+        </Text>
+      </View>
+    )}
+  </TouchableOpacity>
+)}
         {/* BOTÃO FLUTUANTE DE REGISTRO DE TREINO (mais baixo, sem barra inferior) */}
       <TouchableOpacity 
         style={{
@@ -1246,6 +1344,12 @@ fetchingSupabaseRef.current = true;
       >
         <Text style={{ color: '#ffffff', fontWeight: 'bold' }}>🏋️ MUVFIT TREINO</Text>
       </TouchableOpacity>
+      <NotificationsModal
+  visible={isNotificationsModalOpen}
+  onClose={() => setIsNotificationsModalOpen(false)}
+  notifications={notifications}
+  onDeleteNotification={handleDeleteNotification}
+/>
 
       {/* ABA / SETA LATERAL PARA ABRIR O MENU (fica sempre visível na esquerda) */}
       {!isSidebarOpen && (
