@@ -40,13 +40,13 @@ export default function DashboardScreen({
       }
       const { data, error } = await supabase
         .from('league_memberships')
-        .select('challenge_id')
+        .select('league_id')
         .eq('user_id', targetProfileId);
 
       if (!error && active) {
         const ids = (data || [])
-          .filter((m) => m.challenge_id != null)
-          .map((m) => String(m.challenge_id));
+          .filter((m) => m.league_id != null)
+          .map((m) => String(m.league_id));
         setUserLeagueIds(ids);
       }
     }
