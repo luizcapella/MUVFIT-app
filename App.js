@@ -1319,10 +1319,13 @@ fetchingSupabaseRef.current = true;
               return (
                 <TouchableOpacity
                   key={item.id}
-                  onPress={() => {
-                    setCurrentScreen(item.id);
-                    setIsSidebarOpen(false);
-                  }}
+                   onPress={() => {
+                  if (item.id === 'dashboard') {
+                    setSelectedProfileId(null);
+                  }
+                  setCurrentScreen(item.id);
+                  setIsSidebarOpen(false);
+                }}
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
