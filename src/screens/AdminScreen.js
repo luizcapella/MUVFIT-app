@@ -14,6 +14,10 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
 
   // Controle Para a Aba de Aprovação de Treinos
   const [isAdminAprovacaoOpen, setIsAdminAprovacaoOpen] = useState(false);
+  const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
+const [rejectTargetWorkout, setRejectTargetWorkout] = useState(null);
+const [rejectReason, setRejectReason] = useState('');
+const [isSubmittingReject, setIsSubmittingReject] = useState(false);
   // Controle Para a Aba de Privilégios de Membros
   const [isPrivilegiosOpen, setIsPrivilegiosOpen] = useState(false);
 
@@ -662,7 +666,88 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
       alert('Erro ao processar decisão do desafio: ' + err.message);
     }
   }
+  async function handleConfirmRejectWorkout() {
+    if (!rejectTargetWorkout) return;
+    const reason = rejectReason.trim().slice(0, 250);
+    if (!reason) {
+      alert('Informe uma justificativa (até 250 caracteres) para rejeitar o treino.');
+      return;
+    }
 
+    setIsSubmittingReject(true);
+    try {
+      const workout = rejectTargetWorkout;
+      const { error } = await supabase
+        .from('pending_workouts')
+        .update({ status: 'rejected' })
+        .eq('id', workout.id);
+
+      if (error) {
+        alert('Erro ao rejeitar treino: ' + error.message);
+        return;
+      }
+
+      const leagueObj = (challenges || []).find(
+        (c) => String(c.id) === String(workout.challenge_id || adminLeagueId || '')
+      );
+      const leagueName = leagueObj?.title || leagueObj?.name || 'Liga';
+      const activityName = workout.activity || 'Treino';
+      const dateLabel = workout.date || '';
+      const timeLabel = workout.start_time
+        ? `${workout.start_time}${workout.end_time ? `–${workout.end_time}` : ''}`
+        : '';
+
+      const fotosEvidencia = [
+        workout.evidence_url,
+        workout.evidence_url_2,
+        workout.evidence_url_3,
+        workout.foto1,
+        workout.foto2,
+        workout.foto3,
+      ].filter(Boolean);
+
+      try {
+        await supabase.from('notifications').insert([{
+          user_id: workout.user_id,
+          type: 'workout_rejected',
+          title: 'Treino Rejeitado',
+          message: `${leagueName} • ${activityName}${dateLabel ? ` (${dateLabel}${timeLabel ? ` ${timeLabel}` : ''})` : ''} — Motivo: ${reason}`,
+          league_id: String(workout.challenge_id || adminLeagueId || ''),
+          league_name: leagueName,
+          workout_id: String(workout.id),
+          workout_snapshot: {
+            activity: activityName,
+            date: dateLabel,
+            start_time: workout.start_time || '',
+            end_time: workout.end_time || '',
+            duration_minutes: Number(workout.duration_minutes) || 0,
+            km_distance: Number(workout.km_distance) || 0,
+            caption: workout.caption || '',
+            rejection_reason: reason,
+            evidence_url: workout.evidence_url || null,
+            evidence_url_2: workout.evidence_url_2 || workout.foto1 || null,
+            evidence_url_3: workout.evidence_url_3 || workout.foto2 || null,
+            all_photos: fotosEvidencia,
+          },
+          is_read: false,
+          dismissed: false,
+        }]);
+      } catch (notifErr) {
+        console.log('Falha isolada ao criar notificação de rejeição:', notifErr);
+      }
+
+      if (setPendingWorkouts) {
+        setPendingWorkouts(prev => prev.filter(w => w.id !== workout.id));
+      }
+      setIsRejectModalOpen(false);
+      setRejectTargetWorkout(null);
+      setRejectReason('');
+      alert('Treino rejeitado e notificação enviada ao atleta.');
+      if (fetchDataFromSupabase) await fetchDataFromSupabase();
+    } finally {
+      setIsSubmittingReject(false);
+    }
+  }
   // 5. MODERAÇÃO DE TREINOS: APROVA, ATUALIZA BANCO DE PONTOS E PUBLICA NO FEED
   async function handleModerateWorkout(workoutId, newStatus) {
     try {
@@ -774,6 +859,87 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
           alert('Treino aprovado, mas erro ao publicar no Feed: ' + (feedErr?.message || feedErr));
         }
       }
+              if (newStatus === 'approved') {
+          try {
+            const leagueObj = (challenges || []).find(
+              (c) => String(c.id) === String(workout.challenge_id || adminLeagueId || '')
+            );
+            const leagueName = leagueObj?.title || leagueObj?.name || 'Liga';
+            const activityName = workout.activity || 'Treino';
+            const isDailySteps = String(activityName).toLowerCase().includes('passos');
+
+            const bonusDesperta = Number(workout.bonus_desperta) || 0;
+            const bonusInquebravel = Number(workout.bonus_inquebravel) || 0;
+            const bankPts = Number(bankSaved) || 0;
+            const totalPts = Number(workoutPts) || 0;
+            const basePts = Math.max(0, totalPts - bonusDesperta - bonusInquebravel);
+
+            const enabledMap = leagueObj?.rules?.enabledActivities || {};
+            const countsForRanking = isDailySteps
+              ? enabledMap['Passos Diários'] !== false
+              : true;
+
+            const tiebreakersList = Array.isArray(leagueObj?.rules?.tiebreakers)
+              ? leagueObj.rules.tiebreakers
+              : [];
+            const countsForTiebreaker = tiebreakersList.some(
+              (t) =>
+                t &&
+                t.enabled !== false &&
+                (t.id === 'dailySteps' ||
+                  String(t.label || '').toLowerCase().includes('passos'))
+            );
+
+            let msg = '';
+            if (isDailySteps && !countsForRanking && countsForTiebreaker) {
+              msg = `${totalPts} pontos (Passos Diários) foram aprovados e adicionados para critério de desempate.`;
+            } else {
+              msg = `Treino Aprovado, você ganhou ${basePts} pontos`;
+              if (bonusDesperta > 0) msg += ` + ${bonusDesperta} pontos do bônus O Desperta`;
+              if (bonusInquebravel > 0) msg += ` + ${bonusInquebravel} pontos do bônus Inquebrável`;
+              if (bankPts > 0) {
+                msg += `, além de ${bankPts} pontos no Banco de Pontos, por exceder o limite de Teto Diário`;
+              }
+              msg += '.';
+
+              if (isDailySteps && countsForRanking && countsForTiebreaker && totalPts > 0) {
+                msg += ` Além disso, ${totalPts} pontos (Passos Diários) foram adicionados nos critérios de desempate.`;
+              }
+            }
+
+            const dateLabel = workout.date || '';
+            const timeLabel = workout.start_time
+              ? `${workout.start_time}${workout.end_time ? `–${workout.end_time}` : ''}`
+              : '';
+
+            await supabase.from('notifications').insert([{
+              user_id: workout.user_id,
+              type: 'workout_approved',
+              title: 'Treino Aprovado',
+              message: `${leagueName} • ${activityName}${dateLabel ? ` (${dateLabel}${timeLabel ? ` ${timeLabel}` : ''})` : ''} — ${msg}`,
+              league_id: String(workout.challenge_id || adminLeagueId || ''),
+              league_name: leagueName,
+              workout_id: String(workout.id || workoutId || ''),
+              workout_snapshot: {
+                activity: activityName,
+                date: dateLabel,
+                start_time: workout.start_time || '',
+                end_time: workout.end_time || '',
+                duration_minutes: Number(workout.duration_minutes) || 0,
+                km_distance: Number(workout.km_distance) || 0,
+                caption: workout.caption || '',
+                evidence_url: workout.evidence_url || null,
+                evidence_url_2: workout.evidence_url_2 || workout.foto1 || null,
+                evidence_url_3: workout.evidence_url_3 || workout.foto2 || null,
+                all_photos: fotosEvidencia,
+              },
+              is_read: false,
+              dismissed: false,
+            }]);
+          } catch (notifErr) {
+            console.log('Falha isolada ao criar notificação de aprovação:', notifErr);
+          }
+        }
 
       alert(
         newStatus === 'approved'
@@ -1005,7 +1171,11 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
                           {/* 4. BOTÕES DE DECISÃO */}
                           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, borderTopWidth: 0.5, borderTopColor: '#E2E8F0', paddingTop: 10 }}>
                             <TouchableOpacity
-                              onPress={() => handleModerateWorkout(workout.id, 'rejected')}
+                                           onPress={() => {
+                                    setRejectTargetWorkout(workout);
+                                    setRejectReason('');
+                                     setIsRejectModalOpen(true);
+                               }}
                               style={{ backgroundColor: '#FEE2E2', paddingVertical: 7, paddingHorizontal: 16, borderRadius: 6, borderWidth: 1, borderColor: '#FCA5A5' }}
                             >
                               <Text style={{ color: '#EF4444', fontSize: 12, fontWeight: '700' }}>Rejeitar Treino</Text>
@@ -1629,6 +1799,69 @@ export default function AdminScreen({ pendingWorkouts, setPendingWorkouts, fetch
           </Modal>
         </ScrollView>
       )}
+                  {/* 📝 MODAL DE JUSTIFICATIVA DE REJEIÇÃO (ATÉ 250 CARACTERES) */}
+          <Modal
+            animationType="fade"
+            transparent={true}
+            visible={isRejectModalOpen}
+            onRequestClose={() => !isSubmittingReject && setIsRejectModalOpen(false)}
+          >
+            <View style={{ flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
+              <View style={{ backgroundColor: '#FFFFFF', width: '100%', maxWidth: 420, borderRadius: 12, padding: 16 }}>
+                <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1E3A8A', marginBottom: 6 }}>
+                  Justificativa da Rejeição
+                </Text>
+                <Text style={{ fontSize: 12, color: '#64748B', marginBottom: 10 }}>
+                  Explique ao atleta por que o treino foi rejeitado (até 250 caracteres).
+                </Text>
+                <TextInput
+                  value={rejectReason}
+                  onChangeText={(txt) => setRejectReason(txt.slice(0, 250))}
+                  placeholder="Ex.: Foto ilegível ou horário incompatível com a regra da liga."
+                  placeholderTextColor="#94A3B8"
+                  multiline
+                  numberOfLines={4}
+                  maxLength={250}
+                  style={{
+                    minHeight: 96,
+                    borderWidth: 1,
+                    borderColor: '#CBD5E1',
+                    borderRadius: 8,
+                    padding: 10,
+                    fontSize: 13,
+                    color: '#0F172A',
+                    textAlignVertical: 'top',
+                    backgroundColor: '#F8FAFC',
+                  }}
+                />
+                <Text style={{ fontSize: 11, color: '#64748B', textAlign: 'right', marginTop: 4, marginBottom: 12 }}>
+                  {rejectReason.length}/250
+                </Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+                  <TouchableOpacity
+                    disabled={isSubmittingReject}
+                    onPress={() => {
+                      setIsRejectModalOpen(false);
+                      setRejectTargetWorkout(null);
+                      setRejectReason('');
+                    }}
+                    style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 8, backgroundColor: '#E2E8F0' }}
+                  >
+                    <Text style={{ color: '#334155', fontWeight: 'bold', fontSize: 13 }}>Cancelar</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    disabled={isSubmittingReject}
+                    onPress={handleConfirmRejectWorkout}
+                    style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 8, backgroundColor: '#EF4444' }}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontWeight: 'bold', fontSize: 13 }}>
+                      {isSubmittingReject ? 'Enviando...' : 'Confirmar Rejeição'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          </Modal>
     </>
   );
 }
