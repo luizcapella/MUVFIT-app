@@ -140,6 +140,7 @@ export default function App() {
     goldMedals: 0, silverMedals: 0, bronzeMedals: 0
   });
 
+  
   /* MUVFIT-NOTIF-STATE: ESTADOS E FUNÇÕES DE NOTIFICAÇÕES */
 const [notifications, setNotifications] = useState([]);
 const [isNotificationsModalOpen, setIsNotificationsModalOpen] = useState(false);
@@ -148,7 +149,7 @@ const activeUserId = currentUser?.id || session?.user?.id || null;
 const unreadNotificationsCount = notifications.filter(
   (n) => !n.dismissed && !n.is_read
 ).length;
-
+  
 async function fetchUserNotifications(userId) {
   if (!userId) {
     setNotifications([]);
