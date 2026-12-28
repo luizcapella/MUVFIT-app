@@ -27,6 +27,33 @@ export default function DashboardScreen({
   // Calendário do Atleta
   const [modalCalendarioVisivel, setModalCalendarioVisivel] = useState(false);
 
+    const [userLeagueIds, setUserLeagueIds] = useState([]);
+  const targetProfileId = selectedProfileId || currentUser?.id || null;
+  
+// Seletor de Liga
+  useEffect(() => {
+    let active = true;
+    async function loadUserLeagues() {
+      if (!targetProfileId) {
+        if (active) setUserLeagueIds([]);
+        return;
+      }
+      const { data, error } = await supabase
+        .from('league_memberships')
+        .select('challenge_id, status')
+        .eq('user_id', targetProfileId);
+
+      if (!error && active) {
+        const ids = (data || [])
+          .filter((m) => m.status === 'active' || m.status === 'approved' || !m.status)
+          .map((m) => String(m.challenge_id));
+        setUserLeagueIds(ids);
+      }
+    }
+    loadUserLeagues();
+    return () => { active = false; };
+  }, [targetProfileId]);
+  
   // Controle da Janela de Tempo em Atividade
   const [modalTempoVisivelLocal, setModalTempoVisivelLocal] = useState(false);
 
@@ -486,12 +513,28 @@ const [savingProfile, setSavingProfile] = useState(false);
     }
   }
 
+   const filteredChallenges = Array.isArray(challenges)
+    ? challenges.filter(c => userLeagueIds.includes(String(c?.id || '')))
+    : [];
+
   const leagueOptions = [
     { label: '🌐 Todas as Ligas (Somatório Geral)', value: 'all' },
-    ...(Array.isArray(challenges) 
-      ? challenges.map(c => ({ label: String(c?.title || 'Desafio'), value: String(c?.id || '') })) 
-      : [])
+    ...filteredChallenges.map(c => ({
+      label: String(c?.title || 'Desafio'),
+      value: String(c?.id || '')
+    }))
   ];
+
+    useEffect(() => {
+    if (
+      selectedLeagueFilter &&
+      selectedLeagueFilter !== 'all' &&
+      !userLeagueIds.includes(String(selectedLeagueFilter))
+    ) {
+      if (setSelectedLeagueFilter) setSelectedLeagueFilter('all');
+    }
+  }, [targetProfileId, userLeagueIds.join(',')]);
+
 
   const getSelectedLeagueLabel = () => {
     const found = leagueOptions.find(o => o.value === selectedLeagueFilter);
