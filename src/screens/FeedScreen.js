@@ -96,10 +96,26 @@ export default function FeedScreen({
   handleLikePost,
   handleAddComment,
   challenges,
+  memberships,
   activeChallengeId,
   setActiveChallengeId
 }) {
-  const currentLeagueObj = (challenges || []).find(c => String(c.id) === String(activeChallengeId));
+  const linkedChallenges = React.useMemo(() => {
+    const list = Array.isArray(challenges) ? challenges : [];
+    const mems = Array.isArray(memberships) ? memberships : [];
+    if (!currentUser?.id || list.length === 0) return [];
+
+    const allowedIds = new Set(
+      mems
+        .filter((m) => String(m?.user_id ?? '') === String(currentUser.id))
+        .map((m) => String(m?.league_id ?? m?.challenge_id ?? ''))
+        .filter(Boolean)
+    );
+
+    return list.filter((c) => allowedIds.has(String(c?.id ?? '')));
+  }, [challenges, memberships, currentUser?.id]);
+
+  const currentLeagueObj = linkedChallenges.find(c => String(c.id) === String(activeChallengeId));
 
   // Estado para o Lightbox / Visualizador de Fotos
   const [lightboxVisible, setLightboxVisible] = React.useState(false);
@@ -178,7 +194,7 @@ export default function FeedScreen({
       <Text style={styles.pageTitle}>🔥 Feed de Atividades</Text>
 
       {/* Seletor de Liga próprio do Feed */}
-      {Array.isArray(challenges) && challenges.length > 0 && (
+      {Array.isArray(linkedChallenges) && linkedChallenges.length > 0 && (
         <View style={styles.leaguePickerBox}>
           <CustomPicker
             label="🎯 Selecione a Liga:"
@@ -186,7 +202,7 @@ export default function FeedScreen({
             onValueChange={(val) => {
               if (setActiveChallengeId) setActiveChallengeId(val);
             }}
-            options={challenges.map(c => ({
+            options={linkedChallenges.map(c => ({
               label: String(c?.title || c?.name || 'Desafio'),
               value: String(c?.id || '')
             }))}
