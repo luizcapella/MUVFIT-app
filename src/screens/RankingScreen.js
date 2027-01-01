@@ -38,11 +38,33 @@ export default function RankingScreen({
   const [leagueMembers, setLeagueMembers] = React.useState([]);
   const [hallOfFame, setHallOfFame] = React.useState([]);
   const [selectedTiebreakerAthlete, setSelectedTiebreakerAthlete] = React.useState(null);
+  const linkedChallenges = React.useMemo(() => {
+    const list = Array.isArray(challenges) ? challenges : [];
+    const mems = Array.isArray(memberships) ? memberships : [];
+    if (!currentUser?.id || mems.length === 0) return [];
 
-  const currentLeagueId = activeChallengeId || challenges?.[0]?.id || null;
+    const allowedIds = new Set(
+      mems
+        .filter((m) => String(m?.user_id) === String(currentUser.id))
+        .map((m) => String(m?.league_id ?? m?.challenge_id ?? ''))
+        .filter(Boolean)
+    );
+
+    return list.filter((c) => allowedIds.has(String(c?.id ?? '')));
+  }, [challenges, memberships, currentUser?.id]);
+
+  React.useEffect(() => {
+    if (!setActiveChallengeId || linkedChallenges.length === 0) return;
+    const exists = linkedChallenges.some((c) => String(c.id) === String(activeChallengeId));
+    if (!exists) {
+      setActiveChallengeId(linkedChallenges[0].id);
+    }
+  }, [activeChallengeId, linkedChallenges, setActiveChallengeId]);
+  
+  const currentLeagueId = activeChallengeId || linkedChallenges?.[0]?.id || null;
   const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
   const [selectedSeasonKey, setSelectedSeasonKey] = React.useState('current');
-  const currentLeagueObj = (challenges || []).find(c => String(c.id) === String(currentLeagueId));
+  const currentLeagueObj = linkedChallenges.find(c => String(c.id) === String(currentLeagueId));
   const rawPeriod =
     currentLeagueObj?.rules?.base?.leagueDuration ||
     currentLeagueObj?.rules?.base?.periodo ||
@@ -731,7 +753,7 @@ export default function RankingScreen({
         </View>
       </View>
 
-      {Array.isArray(challenges) && challenges.length > 0 && (
+      {linkedChallenges.length > 0 && (
         <View style={styles.leaguePickerBox}>
           <CustomPicker
             label="🎯 Selecione a Liga:"
@@ -739,7 +761,7 @@ export default function RankingScreen({
             onValueChange={(val) => {
               if (setActiveChallengeId) setActiveChallengeId(val);
             }}
-            options={challenges.map(c => ({
+            options={linkedChallenges.map(c => ({
               label: String(c?.title || c?.name || 'Desafio'),
               value: String(c?.id || '')
             }))}
