@@ -911,19 +911,32 @@ fetchingSupabaseRef.current = true;
   }
 }
   async function handleLikePost(postId) {
-    try {
-      const post = feedPosts.find(p => p.id === postId);
-      if (!post) return;
-      const newLikesCount = (post.likes_count || 0) + 1;
-      const { error } = await supabase.from('feed_posts').update({ likes_count: newLikesCount }).eq('id', postId);
-      if (!error) {
-        setFeedPosts(feedPosts.map(p => p.id === postId ? { ...p, likes_count: newLikesCount } : p));
-      }
-    } catch (err) {
-      console.log(err);
-    }
-  }
+  try {
+    const post = (feedPosts || []).find(p => String(p.id) === String(postId));
+    if (!post) return;
 
+    const currentLikes = Number(post.likes_count ?? post.likes ?? 0);
+    const newLikesCount = currentLikes + 1;
+
+    const { error } = await supabase
+      .from('feed_posts')
+      .update({ likes_count: newLikesCount })
+      .eq('id', post.id);
+
+    if (error) {
+      console.log('Erro ao curtir no Supabase:', error);
+      return;
+    }
+
+    setFeedPosts(prev =>
+      (prev || []).map(p =>
+        String(p.id) === String(postId) ? { ...p, likes_count: newLikesCount } : p
+      )
+    );
+  } catch (err) {
+    console.log(err);
+  }
+}
   async function handleAddComment(postId, commentText) {
     try {
       const post = feedPosts.find(p => p.id === postId);
