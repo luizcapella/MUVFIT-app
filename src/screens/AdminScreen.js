@@ -822,6 +822,8 @@ const [isSubmittingReject, setIsSubmittingReject] = useState(false);
 
         const fotosEvidencia = [
           workout.evidence_url,
+          workout.evidence_url_2,
+          workout.evidence_url_3,
           workout.foto1,
           workout.foto2,
           workout.foto3,
@@ -860,9 +862,7 @@ const [isSubmittingReject, setIsSubmittingReject] = useState(false);
           }
         } catch (feedErr) {
           console.log('Falha isolada ao publicar no feed_posts:', feedErr);
-          alert('Treino aprovado, mas erro ao publicar no Feed: ' + (feedErr?.message || feedErr));
-        }
-      }
+        
               if (newStatus === 'approved') {
           try {
             const leagueObj = (challenges || []).find(
