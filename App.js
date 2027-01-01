@@ -1220,6 +1220,7 @@ fetchingSupabaseRef.current = true;
           handleLikePost={handleLikePost}
           handleAddComment={handleAddComment}
           challenges={challenges}
+          memberships={memberships}
           activeChallengeId={activeChallengeId}
           setActiveChallengeId={setActiveChallengeId}
         />
