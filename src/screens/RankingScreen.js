@@ -41,25 +41,22 @@ export default function RankingScreen({
   const linkedChallenges = React.useMemo(() => {
     const list = Array.isArray(challenges) ? challenges : [];
     const mems = Array.isArray(memberships) ? memberships : [];
-    if (!currentUser?.id || mems.length === 0) return [];
+    if (list.length === 0) return [];
+
+    // Se memberships não veio preenchido na tela, não mata o seletor;
+    // se veio, aceita qualquer vínculo do usuário (ativo, telespectador, pendente, admin)
+    if (mems.length === 0) return list;
 
     const allowedIds = new Set(
       mems
-        .filter((m) => String(m?.user_id) === String(currentUser.id))
-        .map((m) => String(m?.league_id ?? m?.challenge_id ?? ''))
+        .filter((m) => !currentUser?.id || !m?.user_id || String(m.user_id) === String(currentUser.id))
+        .map((m) => String(m?.league_id ?? m?.challenge_id ?? m?.id ?? ''))
         .filter(Boolean)
     );
 
-    return list.filter((c) => allowedIds.has(String(c?.id ?? '')));
+    const filtered = list.filter((c) => allowedIds.has(String(c?.id ?? '')));
+    return filtered.length > 0 ? filtered : list;
   }, [challenges, memberships, currentUser?.id]);
-
-  React.useEffect(() => {
-    if (!setActiveChallengeId || linkedChallenges.length === 0) return;
-    const exists = linkedChallenges.some((c) => String(c.id) === String(activeChallengeId));
-    if (!exists) {
-      setActiveChallengeId(linkedChallenges[0].id);
-    }
-  }, [activeChallengeId, linkedChallenges, setActiveChallengeId]);
   
   const currentLeagueId = activeChallengeId || linkedChallenges?.[0]?.id || null;
   const [leagueWorkouts, setLeagueWorkouts] = React.useState([]);
@@ -753,7 +750,7 @@ export default function RankingScreen({
         </View>
       </View>
 
-      {linkedChallenges.length > 0 && (
+      {Array.isArray(challenges) && challenges.length > 0 && (
         <View style={styles.leaguePickerBox}>
           <CustomPicker
             label="🎯 Selecione a Liga:"
@@ -761,7 +758,7 @@ export default function RankingScreen({
             onValueChange={(val) => {
               if (setActiveChallengeId) setActiveChallengeId(val);
             }}
-            options={linkedChallenges.map(c => ({
+            options={(linkedChallenges.length > 0 ? linkedChallenges : challenges).map(c => ({
               label: String(c?.title || c?.name || 'Desafio'),
               value: String(c?.id || '')
             }))}
