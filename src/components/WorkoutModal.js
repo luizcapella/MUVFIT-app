@@ -148,21 +148,25 @@ const hasBlockedLeague = blockedLeagues.length > 0;
         .filter(league => league?.rules?.base?.travaRepeticaoEnabled);
 
       if (leaguesWithLock.length > 0) {
-        try {
-          const leagueIdsToCheck = leaguesWithLock.map(l => l.id);
+                try {
+          const normalizedUserId = String(currentUser.id).trim();
+          const leagueIdsToCheck = leaguesWithLock.map(l => String(l.id));
 
           const { data: existingRows, error } = await supabase
             .from('pending_workouts')
-            .select('id, challenge_id, activity, date, status')
-            .eq('user_id', currentUser.id)
-            .in('challenge_id', leagueIdsToCheck);
+            .select('id, user_id, challenge_id, activity, date, status')
+            .eq('user_id', normalizedUserId)
+            .in('challenge_id', leagueIdsToCheck)
+            .eq('date', targetDay)
+            .neq('status', 'rejected');
 
           if (!error && Array.isArray(existingRows)) {
             for (const league of leaguesWithLock) {
               const maxPerDay = Math.max(1, Number(league?.rules?.base?.travaRepeticaoMax) || 1);
               const countSameDaySameMod = existingRows.filter(row => {
+                const rowUserId = String(row.user_id || '').trim();
+                if (rowUserId !== normalizedUserId) return false;
                 if (String(row.challenge_id) !== String(league.id)) return false;
-                if (String(row.status || '').toLowerCase() === 'rejected') return false;
                 if (String(row.date || '').slice(0, 10) !== targetDay) return false;
                 return getActivityRuleKey(row.activity).trim().toLowerCase() === targetKey;
               }).length;
