@@ -862,7 +862,8 @@ const [isSubmittingReject, setIsSubmittingReject] = useState(false);
           }
         } catch (feedErr) {
           console.log('Falha isolada ao publicar no feed_posts:', feedErr);
-
+        }
+      }
               if (newStatus === 'approved') {
           try {
             const leagueObj = (challenges || []).find(
@@ -955,7 +956,6 @@ const [isSubmittingReject, setIsSubmittingReject] = useState(false);
         setPendingWorkouts(prev => prev.filter(w => w.id !== workoutId));
       }
       if (fetchDataFromSupabase) await fetchDataFromSupabase();
-        }
     } catch (err) {
       console.log('Erro ao moderar treino:', err);
       alert('Erro inesperado ao moderar treino.');
