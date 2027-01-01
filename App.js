@@ -915,12 +915,12 @@ fetchingSupabaseRef.current = true;
     const post = (feedPosts || []).find(p => String(p.id) === String(postId));
     if (!post) return;
 
-    const currentLikes = Number(post.likes_count ?? post.likes ?? 0);
+    const currentLikes = Number(post.likes ?? post.likes_count ?? 0);
     const newLikesCount = currentLikes + 1;
 
     const { error } = await supabase
       .from('feed_posts')
-      .update({ likes_count: newLikesCount })
+      .update({ likes: newLikesCount })
       .eq('id', post.id);
 
     if (error) {
@@ -930,7 +930,7 @@ fetchingSupabaseRef.current = true;
 
     setFeedPosts(prev =>
       (prev || []).map(p =>
-        String(p.id) === String(postId) ? { ...p, likes_count: newLikesCount } : p
+        String(p.id) === String(postId) ? { ...p, likes: newLikesCount } : p
       )
     );
   } catch (err) {
