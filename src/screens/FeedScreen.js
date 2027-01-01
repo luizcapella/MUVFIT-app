@@ -173,6 +173,7 @@ export default function FeedScreen({
   }, [currentLeagueObj, leagueFeedPosts]);
 
   return (
+    <>
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.pageTitle}>🔥 Feed de Atividades</Text>
 
