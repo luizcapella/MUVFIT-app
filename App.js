@@ -526,7 +526,18 @@ fetchingSupabaseRef.current = true;
       .select('*');
 
       const { data: membersData } = await supabase.from('memberships').select('*');
-      if (membersData) setMemberships(membersData);
+    const normalizedLeagueMemberships = Array.isArray(reqMembersData)
+      ? reqMembersData
+          .filter((m) => m && m.league_id)
+          .map((m) => ({
+            ...m,
+            challenge_id: m.challenge_id ?? m.league_id,
+          }))
+      : [];
+    const fallbackMembers = Array.isArray(membersData) ? membersData : [];
+    setMemberships(
+      normalizedLeagueMemberships.length > 0 ? normalizedLeagueMemberships : fallbackMembers
+    );
       const { data: feedData } = await supabase.from('feed_posts').select('*');
       if (feedData) setFeedPosts(feedData);
       const { data: pendingData, error: pendingError } = await supabase
