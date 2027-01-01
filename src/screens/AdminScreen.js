@@ -917,7 +917,7 @@ const [isSubmittingReject, setIsSubmittingReject] = useState(false);
               ? `${workout.start_time}${workout.end_time ? `–${workout.end_time}` : ''}`
               : '';
 
-            await supabase.from('notifications').insert([{
+            const { error: notifError } = await supabase.from('notifications').insert([{
               user_id: workout.user_id,
               type: 'workout_approved',
               title: 'Treino Aprovado',
@@ -941,6 +941,9 @@ const [isSubmittingReject, setIsSubmittingReject] = useState(false);
               is_read: false,
               dismissed: false,
             }]);
+            if (notifError) {
+        console.log('Aviso ao inserir notificação de aprovação:', notifError);
+      }
           } catch (notifErr) {
             console.log('Falha isolada ao criar notificação de aprovação:', notifErr);
           }
