@@ -1,6 +1,6 @@
 // src/screens/FeedScreen.js
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, Image, TouchableOpacity, TextInput } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Image, TouchableOpacity, TextInput, Modal } from 'react-native';
 import CustomPicker from '../components/CustomPicker';
 
 function getLastClosedSeasonRange(leagueObj) {
@@ -101,6 +101,28 @@ export default function FeedScreen({
 }) {
   const currentLeagueObj = (challenges || []).find(c => String(c.id) === String(activeChallengeId));
 
+  // Estado para o Lightbox / Visualizador de Fotos
+  const [lightboxVisible, setLightboxVisible] = React.useState(false);
+  const [lightboxPhotos, setLightboxPhotos] = React.useState([]);
+  const [lightboxIndex, setLightboxIndex] = React.useState(0);
+
+  const openLightbox = (allPhotos, startIndex) => {
+    setLightboxPhotos(allPhotos);
+    setLightboxIndex(startIndex);
+    setLightboxVisible(true);
+  };
+
+  const nextPhoto = () => {
+    if (lightboxIndex < lightboxPhotos.length - 1) {
+      setLightboxIndex((prev) => prev + 1);
+    }
+  };
+
+  const prevPhoto = () => {
+    if (lightboxIndex > 0) {
+      setLightboxIndex((prev) => prev - 1);
+    }
+  };
   // Filtra estritamente pela liga ativa para evitar vazamento entre ligas
   const leagueFeedPosts = React.useMemo(() => {
     if (!Array.isArray(feedPosts)) return [];
@@ -233,49 +255,89 @@ export default function FeedScreen({
               {post.caption ? <Text style={styles.postCaption}>{post.caption}</Text> : null}
 
               {/* IMAGEM(NS) DA EVIDÊNCIA */}
-                           {photos.length > 0 ? (
-                photos.length === 3 ? (
-                  <View style={styles.photosGrid3}>
-                    <Image
-                      source={{ uri: photos[0] }}
-                      style={styles.gridPhotoTop}
-                      resizeMode="cover"
-                    />
-                    <View style={styles.gridBottomRow}>
-                      <Image
-                        source={{ uri: photos[1] }}
-                        style={styles.gridPhotoBottom}
-                        resizeMode="cover"
-                      />
-                      <Image
-                        source={{ uri: photos[2] }}
-                        style={styles.gridPhotoBottom}
-                        resizeMode="cover"
-                      />
+              {photos.length > 0 ? (
+                <View style={styles.collageContainer}>
+                  {photos.length === 3 ? (
+                    <View style={styles.photosGrid3}>
+                      <TouchableOpacity
+                        activeOpacity={0.9}
+                        onPress={() => openLightbox(photos, 0)}
+                        style={styles.gridPhotoTopTouch}
+                      >
+                        <Image
+                          source={{ uri: photos[0] }}
+                          style={styles.gridPhotoTop}
+                          resizeMode="cover"
+                        />
+                      </TouchableOpacity>
+                      <View style={styles.gridBottomRow}>
+                        <TouchableOpacity
+                          activeOpacity={0.9}
+                          onPress={() => openLightbox(photos, 1)}
+                          style={styles.gridPhotoBottomTouch}
+                        >
+                          <Image
+                            source={{ uri: photos[1] }}
+                            style={styles.gridPhotoBottom}
+                            resizeMode="cover"
+                          />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          activeOpacity={0.9}
+                          onPress={() => openLightbox(photos, 2)}
+                          style={styles.gridPhotoBottomTouch}
+                        >
+                          <Image
+                            source={{ uri: photos[2] }}
+                            style={styles.gridPhotoBottom}
+                            resizeMode="cover"
+                          />
+                        </TouchableOpacity>
+                      </View>
                     </View>
+                  ) : photos.length === 2 ? (
+                    <View style={styles.gridBottomRow}>
+                      <TouchableOpacity
+                        activeOpacity={0.9}
+                        onPress={() => openLightbox(photos, 0)}
+                        style={styles.gridPhotoBottomTouch}
+                      >
+                        <Image
+                          source={{ uri: photos[0] }}
+                          style={styles.gridPhotoBottom}
+                          resizeMode="cover"
+                        />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        activeOpacity={0.9}
+                        onPress={() => openLightbox(photos, 1)}
+                        style={styles.gridPhotoBottomTouch}
+                      >
+                        <Image
+                          source={{ uri: photos[1] }}
+                          style={styles.gridPhotoBottom}
+                          resizeMode="cover"
+                        />
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    <TouchableOpacity
+                      activeOpacity={0.9}
+                      onPress={() => openLightbox(photos, 0)}
+                      style={styles.singlePhotoTouch}
+                    >
+                      <Image
+                        source={{ uri: photos[0] }}
+                        style={styles.evidenceImage}
+                        resizeMode="cover"
+                      />
+                    </TouchableOpacity>
+                  )}
+
+                  <View style={styles.zoomIndicator}>
+                    <Text style={styles.zoomIndicatorText}>🔍 Clique para ampliar</Text>
                   </View>
-                ) : photos.length === 2 ? (
-                  <View style={styles.gridBottomRow}>
-                    <Image
-                      source={{ uri: photos[0] }}
-                      style={styles.gridPhotoBottom}
-                      resizeMode="cover"
-                    />
-                    <Image
-                      source={{ uri: photos[1] }}
-                      style={styles.gridPhotoBottom}
-                      resizeMode="cover"
-                    />
-                  </View>
-                ) : (
-                  <View style={styles.photosStack}>
-                    <Image
-                      source={{ uri: photos[0] }}
-                      style={styles.evidenceImage}
-                      resizeMode="cover"
-                    />
-                  </View>
-                )
+                </View>
               ) : (
                 <View style={styles.noEvidenceBox}>
                   <Text style={styles.noEvidenceText}>⚠️ Nenhuma evidência de imagem anexada</Text>
@@ -335,6 +397,51 @@ export default function FeedScreen({
         })
       )}
     </ScrollView>
+{/* MODAL LIGHTBOX / ZOOM DE FOTOS */}
+      <Modal
+        visible={lightboxVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setLightboxVisible(false)}
+      >
+        <View style={styles.lightboxBackdrop}>
+          <View style={styles.lightboxHeader}>
+            <Text style={styles.lightboxCounter}>
+              Foto {lightboxIndex + 1} de {lightboxPhotos.length}
+            </Text>
+            <TouchableOpacity
+              style={styles.lightboxCloseBtn}
+              onPress={() => setLightboxVisible(false)}
+            >
+              <Text style={styles.lightboxCloseText}>✕ Fechar</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.lightboxBody}>
+            {lightboxPhotos.length > 1 && lightboxIndex > 0 && (
+              <TouchableOpacity style={[styles.navBtn, styles.navBtnLeft]} onPress={prevPhoto}>
+                <Text style={styles.navBtnText}>◀</Text>
+              </TouchableOpacity>
+            )}
+
+            <View style={styles.lightboxImageContainer}>
+              {lightboxPhotos[lightboxIndex] && (
+                <Image
+                  source={{ uri: lightboxPhotos[lightboxIndex] }}
+                  style={styles.lightboxImage}
+                  resizeMode="contain"
+                />
+              )}
+            </View>
+
+            {lightboxPhotos.length > 1 && lightboxIndex < lightboxPhotos.length - 1 && (
+              <TouchableOpacity style={[styles.navBtn, styles.navBtnRight]} onPress={nextPhoto}>
+                <Text style={styles.navBtnText}>▶</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+      </Modal>
   );
 }
 
@@ -424,7 +531,140 @@ const styles = StyleSheet.create({
   postDetail: { fontSize: 12, color: '#475569', marginBottom: 4 },
   postCaption: { fontSize: 13, color: '#1e293b', marginVertical: 6, lineHeight: 18 },
   photosStack: { gap: 8, marginTop: 8 },
-  evidenceImage: { width: '100%', height: 220, borderRadius: 8, backgroundColor: '#e2e8f0' },
+  collageContainer: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 650,
+    marginTop: 10,
+    borderRadius: 12,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#f1f5f9',
+    position: 'relative',
+  },
+  photosGrid3: {
+    width: '100%',
+  },
+  gridPhotoTopTouch: {
+    width: '100%',
+    height: 240,
+  },
+  gridPhotoTop: {
+    width: '100%',
+    height: '100%',
+  },
+  gridBottomRow: {
+    flexDirection: 'row',
+    gap: 2,
+    marginTop: 2,
+    width: '100%',
+  },
+  gridPhotoBottomTouch: {
+    flex: 1,
+    height: 150,
+  },
+  gridPhotoBottom: {
+    width: '100%',
+    height: '100%',
+  },
+  singlePhotoTouch: {
+    width: '100%',
+    height: 280,
+  },
+  evidenceImage: {
+    width: '100%',
+    height: '100%',
+  },
+  zoomIndicator: {
+    position: 'absolute',
+    bottom: 8,
+    right: 8,
+    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  zoomIndicatorText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+
+  // Estilos do Lightbox
+  lightboxBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.95)',
+    justifyContent: 'space-between',
+  },
+  lightboxHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 45,
+    paddingBottom: 15,
+    zIndex: 10,
+  },
+  lightboxCounter: {
+    color: '#e2e8f0',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  lightboxCloseBtn: {
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+  },
+  lightboxCloseText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: 'bold',
+  },
+  lightboxBody: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+    paddingHorizontal: 16,
+  },
+  lightboxImageContainer: {
+    flex: 1,
+    height: '85%',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  lightboxImage: {
+    width: '100%',
+    height: '100%',
+  },
+  navBtn: {
+    position: 'absolute',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
+  },
+  navBtnLeft: {
+    left: 20,
+  },
+  navBtnRight: {
+    right: 20,
+  },
+  navBtnText: {
+    color: '#ffffff',
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
   noEvidenceBox: { width: '100%', height: 60, backgroundColor: '#fee2e2', borderRadius: 8, justifyContent: 'center', alignItems: 'center', marginTop: 8 },
   noEvidenceText: { color: '#b91c1c', fontSize: 12, fontWeight: 'bold' },
   pointsBadgesContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
