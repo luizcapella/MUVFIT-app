@@ -863,7 +863,6 @@ const [isSubmittingReject, setIsSubmittingReject] = useState(false);
         } catch (feedErr) {
           console.log('Falha isolada ao publicar no feed_posts:', feedErr);
 
-        }
               if (newStatus === 'approved') {
           try {
             const leagueObj = (challenges || []).find(
