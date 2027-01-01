@@ -49,17 +49,28 @@ function getLastClosedSeasonRange(leagueObj) {
   return { start, end, label };
 }
 
+function sanitizePhotoUri(raw) {
+  if (typeof raw !== 'string') return null;
+  const uri = raw.trim();
+  if (!uri) return null;
+  if (uri.startsWith('http://') || uri.startsWith('https://') || uri.startsWith('data:image/')) {
+    return uri;
+  }
+  return null;
+}
+
 function getPostPhotos(post) {
   const list = [];
   if (Array.isArray(post?.all_photos)) {
     post.all_photos.forEach((item) => {
-      if (typeof item === 'string' && item.trim()) list.push(item.trim());
-      else if (item?.url) list.push(String(item.url).trim());
+      const candidate = typeof item === 'string' ? item : item?.url;
+      const uri = sanitizePhotoUri(candidate);
+      if (uri && !list.includes(uri)) list.push(uri);
     });
   }
-  const fallback = post?.photo_evidence || post?.evidence_url || post?.image_url;
-  if (typeof fallback === 'string' && fallback.trim() && !list.includes(fallback.trim())) {
-    list.unshift(fallback.trim());
+  const fallback = sanitizePhotoUri(post?.photo_evidence || post?.evidence_url || post?.image_url);
+  if (fallback && !list.includes(fallback)) {
+    list.unshift(fallback);
   }
   return list;
 }
@@ -222,17 +233,49 @@ export default function FeedScreen({
               {post.caption ? <Text style={styles.postCaption}>{post.caption}</Text> : null}
 
               {/* IMAGEM(NS) DA EVIDÊNCIA */}
-              {photos.length > 0 ? (
-                <View style={styles.photosStack}>
-                  {photos.map((uri, pIdx) => (
+                           {photos.length > 0 ? (
+                photos.length === 3 ? (
+                  <View style={styles.photosGrid3}>
                     <Image
-                      key={`${post.id}_photo_${pIdx}`}
-                      source={{ uri }}
+                      source={{ uri: photos[0] }}
+                      style={styles.gridPhotoTop}
+                      resizeMode="cover"
+                    />
+                    <View style={styles.gridBottomRow}>
+                      <Image
+                        source={{ uri: photos[1] }}
+                        style={styles.gridPhotoBottom}
+                        resizeMode="cover"
+                      />
+                      <Image
+                        source={{ uri: photos[2] }}
+                        style={styles.gridPhotoBottom}
+                        resizeMode="cover"
+                      />
+                    </View>
+                  </View>
+                ) : photos.length === 2 ? (
+                  <View style={styles.gridBottomRow}>
+                    <Image
+                      source={{ uri: photos[0] }}
+                      style={styles.gridPhotoBottom}
+                      resizeMode="cover"
+                    />
+                    <Image
+                      source={{ uri: photos[1] }}
+                      style={styles.gridPhotoBottom}
+                      resizeMode="cover"
+                    />
+                  </View>
+                ) : (
+                  <View style={styles.photosStack}>
+                    <Image
+                      source={{ uri: photos[0] }}
                       style={styles.evidenceImage}
                       resizeMode="cover"
                     />
-                  ))}
-                </View>
+                  </View>
+                )
               ) : (
                 <View style={styles.noEvidenceBox}>
                   <Text style={styles.noEvidenceText}>⚠️ Nenhuma evidência de imagem anexada</Text>
