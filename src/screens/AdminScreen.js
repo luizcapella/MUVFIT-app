@@ -955,6 +955,7 @@ const [isSubmittingReject, setIsSubmittingReject] = useState(false);
         setPendingWorkouts(prev => prev.filter(w => w.id !== workoutId));
       }
       if (fetchDataFromSupabase) await fetchDataFromSupabase();
+        }
     } catch (err) {
       console.log('Erro ao moderar treino:', err);
       alert('Erro inesperado ao moderar treino.');
